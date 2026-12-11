@@ -478,11 +478,12 @@ export class CircuitSimulator {
             const vin = (nodeVoltages[nIn] ?? 0) - (nodeVoltages[nGnd] ?? 0);
             const vref = Math.max(comp.params.vref ?? 5.0, 0.1);
             const vcc = comp.params.vcc ?? 5.0;
+            const res = comp.params.resolution ?? 4;
+            const maxCode = (1 << res) - 1;
             const ratio = Math.min(Math.max(vin / vref, 0), 1);
-            const code = Math.round(ratio * 15);
-            const bitNames = ['D0', 'D1', 'D2', 'D3'];
-            for (let bit = 0; bit < 4; bit++) {
-              const bPin = comp.pins.find(p => p.name === bitNames[bit]);
+            const code = Math.round(ratio * maxCode);
+            for (let bit = 0; bit < res; bit++) {
+              const bPin = comp.pins.find(p => p.name === `D${bit}`);
               if (bPin) {
                 const nBit = topology.pinToNode.get(bPin.id) ?? 0;
                 const high = ((code >> bit) & 1) === 1;
@@ -505,16 +506,17 @@ export class CircuitSimulator {
             const vGnd = nodeVoltages[nGnd] ?? 0;
             const vth = comp.params.vth ?? 2.5;
             const vref = comp.params.vref ?? 5.0;
-            const bitNames = ['D0', 'D1', 'D2', 'D3'];
+            const res = comp.params.resolution ?? 4;
+            const maxCode = (1 << res) - 1;
             let code = 0;
-            for (let bit = 0; bit < 4; bit++) {
-              const bPin = comp.pins.find(p => p.name === bitNames[bit]);
+            for (let bit = 0; bit < res; bit++) {
+              const bPin = comp.pins.find(p => p.name === `D${bit}`);
               if (bPin) {
                 const vBit = (nodeVoltages[topology.pinToNode.get(bPin.id) ?? 0] ?? 0) - vGnd;
                 if (vBit >= vth) code |= 1 << bit;
               }
             }
-            const outV = (code / 15) * vref;
+            const outV = (code / maxCode) * vref;
             voltageBranches.push({
               compId: comp.id,
               nodePlus: nOut,
@@ -975,8 +977,9 @@ export class CircuitSimulator {
         } else if (comp.type === 'dac') {
           const gndPin = comp.pins.find(p => p.name === 'GND');
           const nGnd = gndPin ? (topology.pinToNode.get(gndPin.id) ?? 0) : 0;
-          for (const bName of ['D0', 'D1', 'D2', 'D3']) {
-            const bPin = comp.pins.find(p => p.name === bName);
+          const res = comp.params.resolution ?? 4;
+          for (let bit = 0; bit < res; bit++) {
+            const bPin = comp.pins.find(p => p.name === `D${bit}`);
             if (bPin) {
               stampConductance(topology.pinToNode.get(bPin.id) ?? 0, nGnd, 1e-7);
             }
@@ -1484,7 +1487,9 @@ export class CircuitSimulator {
           const vGnd = gndPin ? (pinVoltages.get(gndPin.id) ?? 0) : 0;
           const vin = vIn - vGnd;
           const vref = Math.max(comp.params.vref ?? 5.0, 0.1);
-          const code = Math.round(Math.min(Math.max(vin / vref, 0), 1) * 15);
+          const res = comp.params.resolution ?? 4;
+          const maxCode = (1 << res) - 1;
+          const code = Math.round(Math.min(Math.max(vin / vref, 0), 1) * maxCode);
           vDrop = vin;
           current = 0;
           comp.state = {
@@ -1498,13 +1503,14 @@ export class CircuitSimulator {
           const outPin = comp.pins.find(p => p.name === 'OUT');
           const vGnd = gndPin ? (pinVoltages.get(gndPin.id) ?? 0) : 0;
           const vth = comp.params.vth ?? 2.5;
+          const res = comp.params.resolution ?? 4;
           let code = 0;
-          ['D0', 'D1', 'D2', 'D3'].forEach((bName, bit) => {
-            const bPin = comp.pins.find(p => p.name === bName);
+          for (let bit = 0; bit < res; bit++) {
+            const bPin = comp.pins.find(p => p.name === `D${bit}`);
             if (bPin && (pinVoltages.get(bPin.id) ?? 0) - vGnd >= vth) {
               code |= 1 << bit;
             }
-          });
+          }
           const vOut = outPin ? (pinVoltages.get(outPin.id) ?? 0) - vGnd : 0;
           const bIdx = lastVoltageBranches.findIndex(b => b.compId === comp.id);
           const numNodeUnknowns = Math.max(numNodes - 1, 0);

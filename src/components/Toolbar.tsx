@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Play,
   Pause,
@@ -23,6 +24,7 @@ import {
   Palette,
   HelpCircle,
   MoreHorizontal,
+  Tag,
 } from 'lucide-react';
 import { CircuitPreset } from '../engine/presetCircuits';
 
@@ -49,6 +51,8 @@ interface ToolbarProps {
   onExportJson: () => void;
   onImportJson: () => void;
   onOpenHelp: () => void;
+  onOpenReleaseNotes?: () => void;
+  hasUnseenReleaseNotes?: boolean;
   isScopeOpen?: boolean;
   onToggleScope?: () => void;
 }
@@ -76,6 +80,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onExportJson,
   onImportJson,
   onOpenHelp,
+  onOpenReleaseNotes,
+  hasUnseenReleaseNotes = false,
   isScopeOpen = false,
   onToggleScope,
 }) => {
@@ -114,145 +120,153 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   return (
-    <header className="h-12 bg-[#15171b] border-b border-[#252831] px-2 sm:px-3 flex items-center justify-between gap-2 select-none z-30 shrink-0">
-      {/* Brand Icon & Wordmark */}
+    <header className="h-11 bg-[#18181b] border-b border-[#27272a] px-3 sm:px-4 flex items-center justify-between gap-3 select-none z-30 shrink-0">
+      {/* Brand Wordmark */}
       <div className="flex items-center gap-2 shrink-0">
-        <div className="w-7 h-7 rounded-md bg-[#1d1f25] border border-[#2d313b] flex items-center justify-center shrink-0">
-          <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4 text-[#10b981]" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 20h4.5a3.5 3.5 0 0 0 3-1.8 7 7 0 1 1 5 0 3.5 3.5 0 0 0 3 1.8H20" />
-          </svg>
-        </div>
-        <span className="font-semibold text-sm tracking-tight text-[#f0f2f6] hidden sm:inline">Ohm-E</span>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          className="w-4 h-4 text-[#f97316]"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 20h4.5a3.5 3.5 0 0 0 3-1.8 7 7 0 1 1 5 0 3.5 3.5 0 0 0 3 1.8H20" />
+        </svg>
+        <span className="font-display font-bold text-[15px] tracking-tight text-[#fafafa] hidden sm:inline whitespace-nowrap">
+          Ohm-E
+        </span>
       </div>
 
-      {/* Center Controls */}
-      <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
-        {/* Play/Pause */}
+      {/* Center Transport & Bench Calibration (Borderless Controls) */}
+      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
         <button
           onClick={onToggleRun}
-          className={`px-2.5 py-1.5 sm:px-3 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer border shrink-0 text-xs font-medium ${
+          className={`px-3 py-1 rounded flex items-center gap-1.5 transition-all active:scale-[0.97] cursor-pointer shrink-0 text-xs font-semibold whitespace-nowrap ${
             isRunning
-              ? 'bg-[#241f17] hover:bg-[#2c2419] text-[#fbbf24] border-[#d97706]/40'
-              : 'bg-[#17231c] hover:bg-[#1d2d23] text-[#34d399] border-[#059669]/40'
+              ? 'bg-[#27272a] hover:bg-[#323238] text-[#f4f4f5]'
+              : 'bg-[#f97316] hover:bg-[#fb923c] text-[#09090b]'
           }`}
           title={isRunning ? 'Pause simulation (Space)' : 'Run simulation (Space)'}
           aria-label={isRunning ? 'Pause simulation' : 'Run simulation'}
         >
-          {isRunning ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+          {isRunning ? (
+            <Pause className="w-3.5 h-3.5 fill-current text-[#f97316]" />
+          ) : (
+            <Play className="w-3.5 h-3.5 fill-current" />
+          )}
           <span>{isRunning ? 'Pause' : 'Run'}</span>
         </button>
 
-        {/* Step Forward */}
         <button
           onClick={onStepOnce}
           disabled={isRunning}
           title="Single step forward"
           aria-label="Single step forward"
-          className="p-1.5 sm:p-2 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] text-[#cfd3dd] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
+          className="p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.08] disabled:opacity-25 disabled:pointer-events-none active:scale-[0.96] transition-all cursor-pointer shrink-0"
         >
           <FastForward className="w-3.5 h-3.5" />
         </button>
 
-        {/* Restart / Reset Simulation */}
         <button
           onClick={onReset}
           title="Restart simulation from t=0"
           aria-label="Restart simulation"
-          className="px-2 sm:px-2.5 py-1.5 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] active:bg-[#181a20] text-[#38bdf8] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          className="px-2 py-1 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.08] active:scale-[0.97] text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Restart</span>
         </button>
 
-        <div className="h-4 w-px bg-[#262832] mx-0.5 shrink-0" />
+        <div className="w-px h-4 bg-[#27272a] mx-1.5 shrink-0" />
 
-        {/* Undo / Redo */}
         <button
           onClick={onUndo}
           disabled={!canUndo}
           title="Undo (Ctrl+Z)"
           aria-label="Undo"
-          className="p-1.5 sm:p-2 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] text-[#cfd3dd] disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
+          className="p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.08] disabled:opacity-25 disabled:pointer-events-none active:scale-[0.96] transition-all cursor-pointer shrink-0"
         >
-          <Undo2 className="w-4 h-4" />
+          <Undo2 className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={onRedo}
           disabled={!canRedo}
           title="Redo (Ctrl+Y)"
           aria-label="Redo"
-          className="p-1.5 sm:p-2 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] text-[#cfd3dd] disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
+          className="p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.08] disabled:opacity-25 disabled:pointer-events-none active:scale-[0.96] transition-all cursor-pointer shrink-0"
         >
-          <Redo2 className="w-4 h-4" />
+          <Redo2 className="w-3.5 h-3.5" />
         </button>
 
-        <div className="h-4 w-px bg-[#262832] mx-0.5 shrink-0 hidden md:block" />
+        <div className="hidden md:block w-px h-4 bg-[#27272a] mx-1.5 shrink-0" />
 
-        {/* Simulation Speed Cycle Button (Desktop) */}
-        <button
-          onClick={cycleSpeed}
-          title={`Simulation Speed: ${simSpeed.toFixed(1)}x (Click to cycle 0.5x, 1x, 2x)`}
-          aria-label={`Simulation Speed: ${simSpeed.toFixed(1)}x`}
-          className="hidden md:flex px-2 py-1.5 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] text-[#cfd3dd] items-center gap-1 text-[11px] font-mono cursor-pointer shrink-0"
-        >
-          <Zap className="w-3.5 h-3.5 text-amber-400" />
-          <span>{simSpeed.toFixed(1)}x</span>
-        </button>
-
-        {/* Current Flow Mode Button (Desktop) */}
-        <button
-          onClick={onToggleFlowMode}
-          title={`Current flow particles: ${flowMode} (Click to toggle)`}
-          aria-label={`Current flow mode: ${flowMode}`}
-          className="hidden md:flex px-2.5 py-1.5 rounded-md border border-[#282b34] bg-[#1e2026] hover:bg-[#272a33] text-xs text-[#cfd3dd] items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-        >
-          <Waves
-            className={`w-3.5 h-3.5 ${
-              flowMode === 'conventional'
-                ? 'text-amber-400'
-                : flowMode === 'electron'
-                ? 'text-sky-400'
-                : 'text-slate-600'
-            }`}
-          />
-          <span className="capitalize">{flowMode} Flow</span>
-        </button>
-
-        {/* Wire Voltage Colors Button (Desktop) */}
-        <button
-          onClick={onToggleVoltColors}
-          title={`Color wires by voltage: ${showVoltColors ? 'Enabled' : 'Disabled'} (Click to toggle)`}
-          aria-label={`Voltage colors: ${showVoltColors ? 'On' : 'Off'}`}
-          className={`hidden md:flex px-2.5 py-1.5 rounded-md border text-xs items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
-            showVoltColors
-              ? 'bg-[#242730] border-[#363a47] text-cyan-400'
-              : 'bg-[#1e2026] border-[#282b34] text-slate-500 hover:text-[#cfd3dd]'
-          }`}
-        >
-          <Palette className="w-3.5 h-3.5" />
-          <span>Volt Colors: {showVoltColors ? 'On' : 'Off'}</span>
-        </button>
-
-        {/* Oscilloscope Toggle (Desktop quick-access; mobile uses selected component floating bar) */}
-        {onToggleScope && (
+        {/* Desktop Calibration & Scope Controls */}
+        <div className="hidden md:flex items-center gap-0.5 shrink-0">
           <button
-            onClick={onToggleScope}
-            title={isScopeOpen ? 'Hide Oscilloscope' : 'Open Multi-Channel Oscilloscope'}
-            aria-label="Toggle Oscilloscope"
-            className={`hidden md:flex px-2.5 py-1.5 rounded-md border text-xs items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
-              isScopeOpen
-                ? 'bg-[#1a2536] border-[#38bdf8] text-[#38bdf8]'
-                : 'bg-[#1e2026] border-[#282b34] text-[#cfd3dd] hover:bg-[#272a33]'
+            onClick={cycleSpeed}
+            title={`Simulation Speed: ${simSpeed.toFixed(1)}x (Click to cycle 0.5x, 1x, 2x)`}
+            aria-label={`Simulation Speed: ${simSpeed.toFixed(1)}x`}
+            className="px-2 py-1 rounded hover:bg-white/[0.08] active:scale-[0.97] text-[#d4d4d8] hover:text-white flex items-center gap-1 text-[11px] font-mono transition-all cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <Zap className="w-3.5 h-3.5 text-[#f97316]" />
+            <span>{simSpeed.toFixed(1)}x</span>
+          </button>
+
+          <button
+            onClick={onToggleFlowMode}
+            title={`Current flow particles: ${flowMode} (Click to toggle)`}
+            aria-label={`Current flow mode: ${flowMode}`}
+            className="px-2 py-1 rounded hover:bg-white/[0.08] active:scale-[0.97] text-xs text-[#d4d4d8] hover:text-white flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <Waves
+              className={`w-3.5 h-3.5 ${
+                flowMode === 'conventional'
+                  ? 'text-[#f97316]'
+                  : flowMode === 'electron'
+                  ? 'text-[#fafafa]'
+                  : 'text-[#52525b]'
+              }`}
+            />
+            <span className="capitalize">{flowMode}</span>
+          </button>
+
+          <button
+            onClick={onToggleVoltColors}
+            title={`Color wires by voltage: ${showVoltColors ? 'Enabled' : 'Disabled'} (Click to toggle)`}
+            aria-label={`Voltage colors: ${showVoltColors ? 'On' : 'Off'}`}
+            className={`px-2 py-1 rounded active:scale-[0.97] text-xs flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              showVoltColors
+                ? 'bg-[#27272a] text-[#fafafa]'
+                : 'text-[#71717a] hover:text-[#d4d4d8] hover:bg-white/[0.06]'
             }`}
           >
-            <Activity className="w-3.5 h-3.5 text-[#38bdf8]" />
-            <span className="hidden xl:inline">Scope</span>
+            <Palette className="w-3.5 h-3.5" />
+            <span>Volts</span>
           </button>
-        )}
+
+          {/* Oscilloscope Toggle (Desktop quick-access; mobile uses selected component floating bar) */}
+          {onToggleScope && (
+            <button
+              onClick={onToggleScope}
+              title={isScopeOpen ? 'Hide Oscilloscope' : 'Open Multi-Channel Oscilloscope'}
+              aria-label="Toggle Oscilloscope"
+              className={`px-2.5 py-1 rounded active:scale-[0.97] text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                isScopeOpen
+                  ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                  : 'text-[#d4d4d8] hover:text-white hover:bg-white/[0.08]'
+              }`}
+            >
+              <Activity className={`w-3.5 h-3.5 ${isScopeOpen ? 'text-[#f97316]' : 'text-[#a1a1aa]'}`} />
+              <span className="hidden xl:inline">Scope</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Right Controls */}
-      <div ref={rightControlsRef} className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      {/* Right Utilities */}
+      <div ref={rightControlsRef} className="flex items-center gap-1 shrink-0">
         {/* Preset Circuits Dropdown */}
         <div className="relative">
           <button
@@ -260,92 +274,118 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               setIsPresetsOpen(!isPresetsOpen);
               setIsMoreMenuOpen(false);
             }}
-            className="px-2.5 py-1.5 bg-[#1e2026] hover:bg-[#272a33] border border-[#2b2e37] rounded-md text-[#cfd3dd] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              isPresetsOpen
+                ? 'bg-[#fafafa] text-[#111113]'
+                : 'bg-[#27272a] hover:bg-[#323238] text-[#e4e4e7]'
+            }`}
             title="Load Example Circuit Presets"
             aria-label="Preset Circuits"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#cfd3dd]" />
+            <BookOpen className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Circuits</span>
           </button>
 
-          {isPresetsOpen && (
-            <div className="absolute right-0 mt-1.5 w-64 bg-[#181a20] border border-[#2b2e38] rounded-lg shadow-2xl p-1 z-50 animate-in fade-in zoom-in-95 duration-100">
-              <div className="px-2 py-1 text-[10px] font-semibold text-[#717684] uppercase tracking-wider">
-                Preset Circuits
-              </div>
-              <div className="max-h-72 overflow-y-auto space-y-0.5">
-                {presets.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => {
-                      onLoadPreset(p);
-                      setIsPresetsOpen(false);
-                    }}
-                    className="w-full text-left p-2 rounded-md hover:bg-[#22252e] transition-colors group cursor-pointer"
-                  >
-                    <div className="font-medium text-xs text-[#cfd3dd] group-hover:text-white">
-                      {p.name}
-                    </div>
-                    <div className="text-[10px] text-[#717684] line-clamp-1">{p.description}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <AnimatePresence>
+            {isPresetsOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute right-0 mt-1.5 w-72 bg-[#1c1c21] ring-1 ring-white/[0.08] rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden z-50"
+              >
+                <div className="px-3.5 py-2 border-b border-[#27272a] text-[11px] font-medium text-[#71717a] bg-[#16161a]">
+                  Example Circuits
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y divide-[#27272a]">
+                  {presets.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => {
+                        onLoadPreset(p);
+                        setIsPresetsOpen(false);
+                      }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-[#25252b] transition-colors group cursor-pointer"
+                    >
+                      <div className="font-medium text-xs text-[#f4f4f5] group-hover:text-white">
+                        {p.name}
+                      </div>
+                      <div className="text-[11px] text-[#71717a] line-clamp-1 mt-0.5">
+                        {p.description}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Desktop Direct Utilities */}
-        <div className="hidden lg:flex items-center gap-1">
-          {/* Sound Toggle */}
+        <div className="hidden lg:flex items-center gap-0.5">
+          <div className="w-px h-4 bg-[#27272a] mx-1" />
+
           <button
             onClick={onToggleSound}
             title={soundEnabled ? 'Mute buzzer audio' : 'Enable buzzer audio'}
             aria-label={soundEnabled ? 'Mute buzzer audio' : 'Enable buzzer audio'}
-            className={`p-1.5 sm:p-2 rounded-md border transition-colors cursor-pointer shrink-0 ${
+            className={`p-1.5 rounded active:scale-[0.96] transition-all cursor-pointer shrink-0 ${
               soundEnabled
-                ? 'bg-[#242730] border-[#363a47] text-[#f0f2f6]'
-                : 'bg-[#1e2026] border-[#282b34] text-slate-500 hover:text-[#cfd3dd]'
+                ? 'bg-[#27272a] text-[#fafafa]'
+                : 'text-[#71717a] hover:text-[#e4e4e7] hover:bg-white/[0.07]'
             }`}
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
           </button>
 
-          {/* Export / Import */}
           <button
             onClick={onExportJson}
             title="Export Circuit (JSON, PDF, PNG, Chip, PCB)"
             aria-label="Export Circuit"
-            className="p-1.5 sm:p-2 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] text-[#8b909f] hover:text-[#cfd3dd] transition-colors cursor-pointer shrink-0"
+            className="p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.07] active:scale-[0.96] transition-all cursor-pointer shrink-0"
           >
-            <Upload className="w-4 h-4" />
+            <Upload className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={onImportJson}
             title="Import Circuit File (.json)"
             aria-label="Import Circuit File"
-            className="p-1.5 sm:p-2 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] text-[#8b909f] hover:text-[#cfd3dd] transition-colors cursor-pointer shrink-0"
+            className="p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.07] active:scale-[0.96] transition-all cursor-pointer shrink-0"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-3.5 h-3.5" />
           </button>
 
-          {/* Clear Canvas */}
           <button
             onClick={onClearCanvas}
             title="Clear canvas"
             aria-label="Clear canvas"
-            className="p-1.5 sm:p-2 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#2d1b1f] text-[#8b909f] hover:text-[#f87171] transition-colors cursor-pointer shrink-0"
+            className="p-1.5 rounded text-[#a1a1aa] hover:text-[#f87171] hover:bg-[#f87171]/10 active:scale-[0.96] transition-all cursor-pointer shrink-0"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
 
-          {/* Help Modal Toggle */}
+          {onOpenReleaseNotes && (
+            <button
+              onClick={onOpenReleaseNotes}
+              title="Release Notes & Updates"
+              aria-label="Release Notes"
+              className="relative p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.07] active:scale-[0.96] transition-all cursor-pointer shrink-0"
+            >
+              <Tag className="w-3.5 h-3.5" />
+              {hasUnseenReleaseNotes && (
+                <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#f97316]" />
+              )}
+            </button>
+          )}
+
           <button
             onClick={onOpenHelp}
             title="Help, User Guide & Keyboard Shortcuts"
             aria-label="Help & Guide"
-            className="px-2.5 py-1.5 rounded-md bg-[#1e2026] border border-[#2b2e37] hover:bg-[#272a33] text-[#cfd3dd] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            className="ml-1 px-2.5 py-1 rounded bg-[#27272a] hover:bg-[#323238] text-[#e4e4e7] text-xs font-medium flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <HelpCircle className="w-3.5 h-3.5" />
+            <HelpCircle className="w-3.5 h-3.5 text-[#a1a1aa]" />
             <span className="hidden sm:inline">Help</span>
           </button>
         </div>
@@ -357,108 +397,136 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               setIsMoreMenuOpen(!isMoreMenuOpen);
               setIsPresetsOpen(false);
             }}
-            className="p-1.5 sm:p-2 rounded-md bg-[#1e2026] border border-[#2b2e37] text-[#cfd3dd] active:bg-[#272a33] cursor-pointer shrink-0"
+            className="relative p-1.5 sm:p-2 rounded bg-[#27272a] hover:bg-[#323238] text-[#e4e4e7] active:scale-[0.96] transition-all cursor-pointer shrink-0"
             title="More Options"
             aria-label="More Options"
           >
             <MoreHorizontal className="w-4 h-4" />
+            {hasUnseenReleaseNotes && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#f97316]" />
+            )}
           </button>
 
-          {isMoreMenuOpen && (
-            <div className="absolute right-0 mt-1.5 w-56 bg-[#181a20] border border-[#2b2e38] rounded-lg shadow-2xl p-2 z-50 space-y-2 text-xs text-[#cfd3dd]">
-              {/* Simulation Speed */}
-              <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-[#8b909f]">
-                  <span>Speed:</span>
-                  <span className="font-mono text-[#f0f2f6]">{simSpeed.toFixed(1)}x</span>
+          <AnimatePresence>
+            {isMoreMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute right-0 mt-1.5 w-60 bg-[#1c1c21] ring-1 ring-white/[0.08] rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.75)] p-3 z-50 space-y-3 text-xs text-[#e4e4e7]"
+              >
+                {/* Simulation Speed */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[11px] text-[#71717a]">
+                    <span>Speed</span>
+                    <span className="font-mono text-[#f4f4f5]">{simSpeed.toFixed(1)}x</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#111113] rounded-md">
+                    {[0.5, 1.0, 2.0].map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => onSpeedChange(s)}
+                        className={`py-1 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                          Math.abs(simSpeed - s) < 0.05
+                            ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                            : 'text-[#a1a1aa] hover:text-white'
+                        }`}
+                      >
+                        {s}x
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex gap-1">
-                  {[0.5, 1.0, 2.0].map((s) => (
+
+                {/* Toggles */}
+                <div className="pt-2 border-t border-[#27272a] space-y-0.5">
+                  <button
+                    onClick={onToggleFlowMode}
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-white/[0.06] text-left cursor-pointer"
+                  >
+                    <span className="text-[11px] text-[#a1a1aa]">Current Flow</span>
+                    <span className="font-mono text-[#f4f4f5] capitalize">{flowMode}</span>
+                  </button>
+                  <button
+                    onClick={onToggleVoltColors}
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-white/[0.06] text-left cursor-pointer"
+                  >
+                    <span className="text-[11px] text-[#a1a1aa]">Volt Colors</span>
+                    <span className="font-mono text-[#f4f4f5]">{showVoltColors ? 'ON' : 'OFF'}</span>
+                  </button>
+                  <button
+                    onClick={onToggleSound}
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-white/[0.06] text-left cursor-pointer"
+                  >
+                    <span className="text-[11px] text-[#a1a1aa]">Audio Tone</span>
+                    <span className="font-mono text-[#f4f4f5]">{soundEnabled ? 'ON' : 'MUTED'}</span>
+                  </button>
+                </div>
+
+                {/* Actions */}
+                <div className="pt-2 border-t border-[#27272a] grid grid-cols-2 gap-1.5">
+                  <button
+                    onClick={() => {
+                      onExportJson();
+                      setIsMoreMenuOpen(false);
+                    }}
+                    className="p-2 rounded bg-[#27272a] hover:bg-[#323238] text-[11px] flex items-center justify-center gap-1.5 text-[#f4f4f5] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Export</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      onImportJson();
+                      setIsMoreMenuOpen(false);
+                    }}
+                    className="p-2 rounded bg-[#27272a] hover:bg-[#323238] text-[11px] flex items-center justify-center gap-1.5 text-[#f4f4f5] transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Import</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      onOpenHelp();
+                      setIsMoreMenuOpen(false);
+                    }}
+                    className="p-2 rounded bg-[#27272a] hover:bg-[#323238] text-[11px] flex items-center justify-center gap-1.5 text-[#f4f4f5] transition-colors cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>Guide</span>
+                  </button>
+                  {onOpenReleaseNotes && (
                     <button
-                      key={s}
-                      onClick={() => onSpeedChange(s)}
-                      className={`flex-1 py-1 rounded text-[10px] font-mono border ${
-                        Math.abs(simSpeed - s) < 0.05
-                          ? 'bg-[#2b2e38] border-[#3b3f4d] text-white'
-                          : 'bg-[#15171b] border-[#252830] text-[#8b909f]'
-                      }`}
+                      onClick={() => {
+                        onOpenReleaseNotes();
+                        setIsMoreMenuOpen(false);
+                      }}
+                      className="relative p-2 rounded bg-[#27272a] hover:bg-[#323238] text-[11px] flex items-center justify-center gap-1.5 text-[#f4f4f5] transition-colors cursor-pointer"
                     >
-                      {s}x
+                      <Tag className="w-3.5 h-3.5" />
+                      <span>Updates</span>
+                      {hasUnseenReleaseNotes && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#f97316]" />
+                      )}
                     </button>
-                  ))}
+                  )}
+                  <button
+                    onClick={() => {
+                      onClearCanvas();
+                      setIsMoreMenuOpen(false);
+                    }}
+                    className={`${
+                      onOpenReleaseNotes ? 'col-span-2' : ''
+                    } p-2 rounded bg-[#2a181a] hover:bg-[#381e21] text-[#f87171] text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Clear Canvas</span>
+                  </button>
                 </div>
-              </div>
-
-              {/* Toggles */}
-              <div className="pt-1.5 border-t border-[#252831] space-y-1">
-                <button
-                  onClick={onToggleFlowMode}
-                  className="w-full flex items-center justify-between p-1.5 rounded hover:bg-[#22252e] text-left"
-                >
-                  <span className="text-[11px]">Current Flow:</span>
-                  <span className="font-mono text-[#dce0e8] capitalize">{flowMode}</span>
-                </button>
-                <button
-                  onClick={onToggleVoltColors}
-                  className="w-full flex items-center justify-between p-1.5 rounded hover:bg-[#22252e] text-left"
-                >
-                  <span className="text-[11px]">Volt Colors:</span>
-                  <span className="font-mono text-[#dce0e8]">{showVoltColors ? 'ON' : 'OFF'}</span>
-                </button>
-                <button
-                  onClick={onToggleSound}
-                  className="w-full flex items-center justify-between p-1.5 rounded hover:bg-[#22252e] text-left"
-                >
-                  <span className="text-[11px]">Audio Tone:</span>
-                  <span className="font-mono text-[#dce0e8]">{soundEnabled ? 'ON' : 'MUTED'}</span>
-                </button>
-              </div>
-
-              {/* Actions */}
-              <div className="pt-1.5 border-t border-[#252831] grid grid-cols-2 gap-1">
-                <button
-                  onClick={() => {
-                    onExportJson();
-                    setIsMoreMenuOpen(false);
-                  }}
-                  className="p-1.5 rounded bg-[#20232a] text-[11px] flex items-center justify-center gap-1 text-[#dce0e8] hover:bg-[#282c35]"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Export</span>
-                </button>
-                <button
-                  onClick={() => {
-                    onImportJson();
-                    setIsMoreMenuOpen(false);
-                  }}
-                  className="p-1.5 rounded bg-[#20232a] text-[11px] flex items-center justify-center gap-1 text-[#dce0e8] hover:bg-[#282c35]"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Import</span>
-                </button>
-                <button
-                  onClick={() => {
-                    onOpenHelp();
-                    setIsMoreMenuOpen(false);
-                  }}
-                  className="p-1.5 rounded bg-[#20232a] text-[11px] flex items-center justify-center gap-1 text-[#dce0e8] hover:bg-[#282c35]"
-                >
-                  <HelpCircle className="w-3.5 h-3.5" />
-                  <span>Guide</span>
-                </button>
-                <button
-                  onClick={() => {
-                    onClearCanvas();
-                    setIsMoreMenuOpen(false);
-                  }}
-                  className="p-1.5 rounded bg-[#2a1b1f] text-[#f87171] text-[11px] flex items-center justify-center gap-1 border border-[#4a2228] hover:bg-[#382025]"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clear</span>
-                </button>
-              </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </header>

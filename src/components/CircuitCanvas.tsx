@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Sliders, Sun, Thermometer, Mic } from 'lucide-react';
 import {
   CircuitComponent,
@@ -65,11 +66,82 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
   const particleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasAutoFittedRef = useRef<boolean>(false);
 
-  // Pan & Zoom state
+  // Pan & Zoom state + smooth camera interpolation ref
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState<number>(1.0);
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const [panStart, setPanStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const cameraRef = useRef<{
+    zoom: number;
+    pan: { x: number; y: number };
+    targetZoom: number;
+    targetPan: { x: number; y: number };
+    rafId: number | null;
+  }>({
+    zoom: 1.0,
+    pan: { x: 0, y: 0 },
+    targetZoom: 1.0,
+    targetPan: { x: 0, y: 0 },
+    rafId: null,
+  });
+
+  const stopCameraAnimation = useCallback(() => {
+    if (cameraRef.current.rafId !== null) {
+      cancelAnimationFrame(cameraRef.current.rafId);
+      cameraRef.current.rafId = null;
+    }
+  }, []);
+
+  const setCameraImmediate = useCallback(
+    (nextZoom: number, nextPan: { x: number; y: number }) => {
+      stopCameraAnimation();
+      cameraRef.current.zoom = nextZoom;
+      cameraRef.current.targetZoom = nextZoom;
+      cameraRef.current.pan = nextPan;
+      cameraRef.current.targetPan = nextPan;
+      setZoom(nextZoom);
+      setPan(nextPan);
+    },
+    [stopCameraAnimation]
+  );
+
+  const animateCameraTo = useCallback(
+    (nextZoom: number, nextPan: { x: number; y: number }) => {
+      cameraRef.current.targetZoom = nextZoom;
+      cameraRef.current.targetPan = nextPan;
+      if (cameraRef.current.rafId !== null) return;
+
+      const step = () => {
+        const cam = cameraRef.current;
+        const dz = cam.targetZoom - cam.zoom;
+        const dx = cam.targetPan.x - cam.pan.x;
+        const dy = cam.targetPan.y - cam.pan.y;
+
+        if (Math.abs(dz) < 0.001 && Math.abs(dx) < 0.35 && Math.abs(dy) < 0.35) {
+          cam.zoom = cam.targetZoom;
+          cam.pan = { ...cam.targetPan };
+          cam.rafId = null;
+          setZoom(cam.zoom);
+          setPan(cam.pan);
+          return;
+        }
+
+        cam.zoom += dz * 0.28;
+        cam.pan = {
+          x: cam.pan.x + dx * 0.28,
+          y: cam.pan.y + dy * 0.28,
+        };
+        setZoom(cam.zoom);
+        setPan(cam.pan);
+        cam.rafId = requestAnimationFrame(step);
+      };
+
+      cameraRef.current.rafId = requestAnimationFrame(step);
+    },
+    []
+  );
+
+  useEffect(() => stopCameraAnimation, [stopCameraAnimation]);
 
   // Dragging component state
   const [draggingCompId, setDraggingCompId] = useState<string | null>(null);
@@ -108,70 +180,74 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
     [pan, zoom]
   );
 
-  // Handle Wheel Zoom
+  // Handle Smooth Wheel Zoom centered on cursor
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-    const newZoom = Math.min(Math.max(zoom * zoomFactor, 0.4), 2.5);
+    const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
+    const baseZoom = cameraRef.current.targetZoom;
+    const basePan = cameraRef.current.targetPan;
+    const newZoom = Math.min(Math.max(baseZoom * zoomFactor, 0.4), 2.5);
 
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
 
-    // Zoom centered on cursor
-    setPan({
-      x: mouseX - (mouseX - pan.x) * (newZoom / zoom),
-      y: mouseY - (mouseY - pan.y) * (newZoom / zoom),
+    animateCameraTo(newZoom, {
+      x: mouseX - (mouseX - basePan.x) * (newZoom / baseZoom),
+      y: mouseY - (mouseY - basePan.y) * (newZoom / baseZoom),
     });
-    setZoom(newZoom);
   };
 
   // Fit circuit cleanly inside the visible canvas viewport
-  const fitCircuitToView = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-    if (width <= 0 || height <= 0) return;
+  const fitCircuitToView = useCallback(
+    (instant: boolean = false) => {
+      const container = containerRef.current;
+      if (!container) return;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      if (width <= 0 || height <= 0) return;
 
-    if (components.length === 0) {
-      setPan({ x: 0, y: 0 });
-      setZoom(1.0);
-      return;
-    }
+      if (components.length === 0) {
+        if (instant) setCameraImmediate(1.0, { x: 0, y: 0 });
+        else animateCameraTo(1.0, { x: 0, y: 0 });
+        return;
+      }
 
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
 
-    for (const c of components) {
-      minX = Math.min(minX, c.x - 50);
-      maxX = Math.max(maxX, c.x + 50);
-      minY = Math.min(minY, c.y - 50);
-      maxY = Math.max(maxY, c.y + 50);
-    }
+      for (const c of components) {
+        minX = Math.min(minX, c.x - 50);
+        maxX = Math.max(maxX, c.x + 50);
+        minY = Math.min(minY, c.y - 50);
+        maxY = Math.max(maxY, c.y + 50);
+      }
 
-    const circuitW = Math.max(maxX - minX, 160);
-    const circuitH = Math.max(maxY - minY, 160);
-    const padX = width >= 768 ? 140 : 64;
-    const padY = width >= 768 ? 120 : 80;
+      const circuitW = Math.max(maxX - minX, 160);
+      const circuitH = Math.max(maxY - minY, 160);
+      const padX = width >= 768 ? 140 : 64;
+      const padY = width >= 768 ? 120 : 80;
 
-    const targetZoom = Math.min(
-      1.35,
-      Math.max(0.55, Math.min((width - padX) / circuitW, (height - padY) / circuitH))
-    );
-    const roundedZoom = Math.round(targetZoom * 100) / 100;
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
+      const targetZoom = Math.min(
+        1.35,
+        Math.max(0.55, Math.min((width - padX) / circuitW, (height - padY) / circuitH))
+      );
+      const roundedZoom = Math.round(targetZoom * 100) / 100;
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const targetPan = {
+        x: Math.round(width / 2 - cx * roundedZoom),
+        y: Math.round(height / 2 - cy * roundedZoom),
+      };
 
-    setZoom(roundedZoom);
-    setPan({
-      x: Math.round(width / 2 - cx * roundedZoom),
-      y: Math.round(height / 2 - cy * roundedZoom),
-    });
-  }, [components]);
+      if (instant) setCameraImmediate(roundedZoom, targetPan);
+      else animateCameraTo(roundedZoom, targetPan);
+    },
+    [components, animateCameraTo, setCameraImmediate]
+  );
 
   // Initial desktop centering & explicit fitTrigger re-centering (e.g. loading a preset)
   useEffect(() => {
@@ -179,7 +255,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
     if (!container) return;
     if (!hasAutoFittedRef.current && container.clientWidth >= 768 && components.length > 0) {
       hasAutoFittedRef.current = true;
-      fitCircuitToView();
+      fitCircuitToView(true);
     }
   }, [components.length, fitCircuitToView]);
 
@@ -187,7 +263,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
   useEffect(() => {
     if (fitTrigger !== lastFitTriggerRef.current) {
       lastFitTriggerRef.current = fitTrigger;
-      fitCircuitToView();
+      fitCircuitToView(false);
     }
   }, [fitTrigger, fitCircuitToView]);
 
@@ -342,7 +418,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
     setMouseCanvasPos(worldPos);
 
     if (isPanning) {
-      setPan({
+      setCameraImmediate(zoom, {
         x: e.clientX - panStart.x,
         y: e.clientY - panStart.y,
       });
@@ -403,19 +479,20 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
       if (rect) {
         const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
         const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
-        setPan({
+        setCameraImmediate(newZoom, {
           x: midX - (midX - pan.x) * (newZoom / zoom),
           y: midY - (midY - pan.y) * (newZoom / zoom),
         });
+      } else {
+        setCameraImmediate(newZoom, pan);
       }
-      setZoom(newZoom);
     } else if (e.touches.length === 1) {
       const t = e.touches[0];
       const worldPos = screenToWorld(t.clientX, t.clientY);
       setMouseCanvasPos(worldPos);
 
       if (isPanning) {
-        setPan({
+        setCameraImmediate(zoom, {
           x: t.clientX - touchPanStart.x,
           y: t.clientY - touchPanStart.y,
         });
@@ -472,7 +549,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
       style={{ touchAction: 'none' }}
-      className={`relative flex-1 h-full min-h-0 w-full bg-[#0e1013] overflow-hidden select-none ${
+      className={`relative flex-1 h-full min-h-0 w-full bg-[#111113] overflow-hidden select-none ${
         isPanning
           ? 'cursor-grabbing'
           : wiringFromPinId
@@ -480,8 +557,8 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
           : 'cursor-default'
       }`}
     >
-      {/* Background Blueprint Grid pattern */}
-      <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-60">
+      {/* Background Drafting Grid pattern */}
+      <svg className="absolute inset-0 w-full h-full pointer-events-none">
         <defs>
           <pattern
             id="grid-pattern-small"
@@ -490,7 +567,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
             patternUnits="userSpaceOnUse"
             patternTransform={`translate(${pan.x}, ${pan.y})`}
           >
-            <circle cx="1" cy="1" r="0.75" fill="#22252e" />
+            <circle cx="1" cy="1" r="0.7" fill="#27272d" />
           </pattern>
           <pattern
             id="grid-pattern-major"
@@ -499,7 +576,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
             patternUnits="userSpaceOnUse"
             patternTransform={`translate(${pan.x}, ${pan.y})`}
           >
-            <rect width={GRID_SIZE * 5 * zoom} height={GRID_SIZE * 5 * zoom} fill="none" stroke="#16181f" strokeWidth="0.8" />
+            <rect width={GRID_SIZE * 5 * zoom} height={GRID_SIZE * 5 * zoom} fill="none" stroke="#18181c" strokeWidth="0.9" />
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill="url(#grid-pattern-small)" />
@@ -606,10 +683,13 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                     <circle
                       cx={midPoint.x}
                       cy={midPoint.y}
-                      r="14"
-                      fill="#38bdf8"
-                      opacity="0.35"
-                      className="animate-ping pointer-events-none"
+                      r="11"
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="1.2"
+                      strokeDasharray="3,2"
+                      opacity="0.65"
+                      className="pointer-events-none"
                     />
                     <circle
                       cx={midPoint.x}
@@ -622,9 +702,9 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                     <circle
                       cx={midPoint.x}
                       cy={midPoint.y}
-                      r="5"
+                      r="4.5"
                       fill="#38bdf8"
-                      stroke="#0f172a"
+                      stroke="#08090c"
                       strokeWidth="2"
                       className="hover:scale-125 transition-transform"
                     />
@@ -649,8 +729,8 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                   fill="none"
                   stroke="#38bdf8"
                   strokeWidth={2}
-                  strokeDasharray="4,4"
-                  className="animate-pulse"
+                  strokeDasharray="5,4"
+                  opacity={0.9}
                 />
               );
             })()}
@@ -802,35 +882,44 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                 }}
                 onMouseLeave={() => setHoverTooltip(null)}
               >
-                {/* Invisible Solid Hit Plate: Guarantees 100% reliable tap, click, and drag selection across entire component */}
-                <rect
-                  x="-46"
-                  y={comp.pins.length > 4 ? -52 : -46}
-                  width="92"
-                  height={comp.pins.length > 4 ? 104 : 92}
-                  rx="10"
-                  fill="#000000"
-                  fillOpacity="0.0001"
-                  pointerEvents="all"
-                  className="cursor-move"
-                />
+                {(() => {
+                  const minPinY = comp.pins.length > 0 ? Math.min(-34, ...comp.pins.map((p) => p.y)) - 12 : -46;
+                  const maxPinY = comp.pins.length > 0 ? Math.max(34, ...comp.pins.map((p) => p.y)) + 12 : 46;
+                  const hitHeight = maxPinY - minPinY;
+                  return (
+                    <>
+                      {/* Invisible Solid Hit Plate: Guarantees 100% reliable tap, click, and drag selection across entire component */}
+                      <rect
+                        x="-46"
+                        y={minPinY}
+                        width="92"
+                        height={hitHeight}
+                        rx="10"
+                        fill="#000000"
+                        fillOpacity="0.0001"
+                        pointerEvents="all"
+                        className="cursor-move"
+                      />
 
-                {/* Selection Highlight Bounding Box with soft cyan glow */}
-                {isSelected && (
-                  <rect
-                    data-selection-box="true"
-                    x="-48"
-                    y={comp.pins.length > 4 ? -54 : -48}
-                    width="96"
-                    height={comp.pins.length > 4 ? 108 : 96}
-                    rx="10"
-                    fill="rgba(56, 189, 248, 0.08)"
-                    stroke="#38bdf8"
-                    strokeWidth="1.5"
-                    strokeDasharray="4,4"
-                    className="pointer-events-none"
-                  />
-                )}
+                      {/* Selection Highlight Bounding Box with soft cyan glow */}
+                      {isSelected && (
+                        <rect
+                          data-selection-box="true"
+                          x="-48"
+                          y={minPinY - 2}
+                          width="96"
+                          height={hitHeight + 4}
+                          rx="10"
+                          fill="rgba(56, 189, 248, 0.08)"
+                          stroke="#38bdf8"
+                          strokeWidth="1.5"
+                          strokeDasharray="4,4"
+                          className="pointer-events-none"
+                        />
+                      )}
+                    </>
+                  );
+                })()}
 
                 {/* Component Schematic Symbol */}
                 <SchematicSymbol
@@ -960,39 +1049,48 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
       </svg>
 
       {/* Mobile & Desktop Wiring Guidance Banner */}
-      {wiringFromPinId && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 bg-[#141820] border border-[#2c3d52] text-[#d6e4f8] px-3.5 py-1.5 rounded-lg shadow-2xl text-xs font-medium flex items-center gap-2.5 max-w-[92vw]">
-          <span className="w-2 h-2 rounded-full bg-[#38bdf8] animate-pulse shrink-0" />
-          <span className="truncate">Wiring Mode: Click or tap another terminal to connect</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setWiringFromPinId(null);
-            }}
-            onTouchEnd={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setWiringFromPinId(null);
-            }}
-            className="px-2.5 py-1 rounded-md bg-[#1f2734] hover:bg-[#283242] active:bg-[#181f2a] text-[#d6e4f8] text-xs font-medium border border-[#32455e] shrink-0 cursor-pointer"
+      <AnimatePresence>
+        {wiringFromPinId && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute top-3 inset-x-0 z-40 flex justify-center pointer-events-none px-3"
           >
-            Cancel
-          </button>
-        </div>
-      )}
+            <div className="pointer-events-auto bg-[#1c1c21] ring-1 ring-white/[0.08] text-[#f4f4f5] px-3.5 py-1.5 rounded-lg shadow-[0_14px_36px_rgba(0,0,0,0.65)] text-xs font-medium flex items-center gap-3 max-w-[92vw]">
+              <span className="truncate">Select target terminal to complete wire</span>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setWiringFromPinId(null);
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setWiringFromPinId(null);
+                }}
+                className="px-2.5 py-1 rounded bg-[#2c2c33] hover:bg-[#383842] active:scale-[0.97] text-[#fafafa] text-xs font-medium shrink-0 cursor-pointer transition-all"
+              >
+                Cancel
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Floating Hover Measurement Tooltip */}
       {hoverTooltip && (
         <div
-          className="fixed pointer-events-none z-50 bg-[#16181d] border border-[#2b2e38] px-2.5 py-1.5 rounded-md shadow-2xl text-xs font-mono"
+          className="fixed pointer-events-none z-50 bg-[#1c1c21] ring-1 ring-white/[0.08] px-2.5 py-1.5 rounded-md shadow-[0_12px_28px_rgba(0,0,0,0.65)] text-xs font-mono"
           style={{
             left: Math.min(hoverTooltip.x + 12, window.innerWidth - 220),
             top: Math.max(54, hoverTooltip.y),
           }}
         >
-          <div className="font-semibold text-[#f0f2f6]">{hoverTooltip.text}</div>
+          <div className="font-semibold text-[#fafafa]">{hoverTooltip.text}</div>
           {hoverTooltip.subtext && (
-            <div className="text-[11px] text-[#8b909f]">{hoverTooltip.subtext}</div>
+            <div className="text-[11px] text-[#a1a1aa]">{hoverTooltip.subtext}</div>
           )}
         </div>
       )}
@@ -1017,7 +1115,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
 
         return (
           <div
-            className="absolute z-40 bg-[#141720]/95 backdrop-blur-md border border-[#2e3748] rounded-xl p-3 shadow-2xl flex flex-col gap-2 min-w-[210px] -translate-x-1/2 pointer-events-auto"
+            className="absolute z-40 -translate-x-1/2 pointer-events-auto"
             style={{
               left: Math.max(120, Math.min(containerW - 120, screenX)),
               top: Math.max(65, screenY),
@@ -1025,6 +1123,12 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
           >
+            <motion.div
+              initial={{ opacity: 0, y: 6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-[#1c1c21] ring-1 ring-white/[0.08] rounded-lg p-3 shadow-[0_16px_40px_rgba(0,0,0,0.75)] flex flex-col gap-2 min-w-[216px]"
+            >
             {selectedComp.type === 'potentiometer' && (
               <>
                 <div className="flex justify-between items-center text-xs">
@@ -1188,60 +1292,84 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                 </div>
               </>
             )}
+            </motion.div>
           </div>
         );
       })()}
 
       {/* Canvas Controls Overlay (Bottom-Right of Canvas, desktop only as mobile pinches to zoom) */}
-      <div className="hidden md:flex absolute bottom-3 right-3 items-center gap-1.5 bg-[#15171b] border border-[#252831] p-1 rounded-md shadow-2xl text-[#cfd3dd] text-xs">
+      <div className="hidden md:flex absolute bottom-3 right-3 items-center gap-0.5 bg-[#1c1c21] ring-1 ring-white/[0.08] p-1 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.65)] text-[#d4d4d8] text-xs">
         <button
-          onClick={() => setZoom((z) => Math.min(z * 1.2, 2.5))}
+          onClick={() => {
+            const nextZoom = Math.min(cameraRef.current.targetZoom * 1.2, 2.5);
+            const rect = containerRef.current?.getBoundingClientRect();
+            if (rect) {
+              const cx = rect.width / 2;
+              const cy = rect.height / 2;
+              animateCameraTo(nextZoom, {
+                x: cx - (cx - cameraRef.current.targetPan.x) * (nextZoom / cameraRef.current.targetZoom),
+                y: cy - (cy - cameraRef.current.targetPan.y) * (nextZoom / cameraRef.current.targetZoom),
+              });
+            } else {
+              animateCameraTo(nextZoom, cameraRef.current.targetPan);
+            }
+          }}
           title="Zoom In"
-          className="w-7 h-7 flex items-center justify-center hover:bg-[#22252e] hover:text-white rounded-md transition-colors font-bold cursor-pointer"
+          className="w-7 h-7 flex items-center justify-center hover:bg-white/[0.08] hover:text-white active:scale-[0.94] rounded transition-all font-semibold cursor-pointer"
         >
           +
         </button>
-        <span className="font-mono text-[11px] px-1 text-[#8b909f]">
+        <span className="font-mono text-[11px] px-1.5 text-[#a1a1aa] tabular-nums min-w-[44px] text-center">
           {Math.round(zoom * 100)}%
         </span>
         <button
-          onClick={() => setZoom((z) => Math.max(z / 1.2, 0.4))}
+          onClick={() => {
+            const nextZoom = Math.max(cameraRef.current.targetZoom / 1.2, 0.4);
+            const rect = containerRef.current?.getBoundingClientRect();
+            if (rect) {
+              const cx = rect.width / 2;
+              const cy = rect.height / 2;
+              animateCameraTo(nextZoom, {
+                x: cx - (cx - cameraRef.current.targetPan.x) * (nextZoom / cameraRef.current.targetZoom),
+                y: cy - (cy - cameraRef.current.targetPan.y) * (nextZoom / cameraRef.current.targetZoom),
+              });
+            } else {
+              animateCameraTo(nextZoom, cameraRef.current.targetPan);
+            }
+          }}
           title="Zoom Out"
-          className="w-7 h-7 flex items-center justify-center hover:bg-[#22252e] hover:text-white rounded-md transition-colors font-bold cursor-pointer"
+          className="w-7 h-7 flex items-center justify-center hover:bg-white/[0.08] hover:text-white active:scale-[0.94] rounded transition-all font-semibold cursor-pointer"
         >
           −
         </button>
-        <div className="h-4 w-px bg-[#262832] mx-0.5" />
+        <div className="h-4 w-px bg-[#27272a] mx-0.5" />
         <button
-          onClick={fitCircuitToView}
+          onClick={() => fitCircuitToView(false)}
           title="Center and fit circuit in viewport"
-          className="px-2 h-7 flex items-center justify-center hover:bg-[#22252e] hover:text-white rounded-md transition-colors text-[11px] cursor-pointer"
+          className="px-2 h-7 flex items-center justify-center hover:bg-white/[0.08] hover:text-white active:scale-[0.95] rounded transition-all text-[11px] cursor-pointer"
         >
           Fit
         </button>
         <button
-          onClick={() => {
-            setPan({ x: 0, y: 0 });
-            setZoom(1.0);
-          }}
+          onClick={() => animateCameraTo(1.0, { x: 0, y: 0 })}
           title="Reset View (100%)"
-          className="px-2 h-7 flex items-center justify-center hover:bg-[#22252e] hover:text-white rounded-md transition-colors text-[11px] cursor-pointer"
+          className="px-2 h-7 flex items-center justify-center hover:bg-white/[0.08] hover:text-white active:scale-[0.95] rounded transition-all text-[11px] font-mono cursor-pointer"
         >
           1:1
         </button>
       </div>
 
       {/* Keyboard Shortcuts Hint Bar (Desktop only, completely hidden on mobile) */}
-      <div className="hidden md:flex absolute bottom-3 left-3 items-center gap-2 text-[10px] text-zinc-500 font-mono pointer-events-none select-none">
-        <span>[Space] Run/Pause</span>
-        <span>•</span>
-        <span>[R] Rotate</span>
-        <span>•</span>
-        <span>[Del] Delete</span>
-        <span>•</span>
-        <span>[Esc] Deselect</span>
-        <span>•</span>
-        <span>[Ctrl+Z/Y] Undo/Redo</span>
+      <div className="hidden md:flex absolute bottom-3 left-3 items-center gap-2 text-[10px] text-[#52525b] font-mono pointer-events-none select-none">
+        <span>Space Run/Pause</span>
+        <span aria-hidden="true">·</span>
+        <span>R Rotate</span>
+        <span aria-hidden="true">·</span>
+        <span>Del Delete</span>
+        <span aria-hidden="true">·</span>
+        <span>Esc Deselect</span>
+        <span aria-hidden="true">·</span>
+        <span>Ctrl+Z/Y Undo/Redo</span>
       </div>
     </div>
   );
@@ -1281,8 +1409,14 @@ function getComponentBodyBounds(comp: CircuitComponent): {
   }
 
   if (comp.type === 'dac' || comp.type === 'adc') {
-    const p1 = getPinAbsolutePos(comp, { id: '', name: '', x: -28, y: -48 });
-    const p2 = getPinAbsolutePos(comp, { id: '', name: '', x: 28, y: 32 });
+    const dataPins = comp.pins.filter((p) => p.name.startsWith('D'));
+    const res = comp.params.resolution ?? (dataPins.length >= 4 ? dataPins.length : 4);
+    const topBitY = -(res / 2) * 20;
+    const botBitY = topBitY + (res - 1) * 20;
+    const boxTop = Math.min(-48, topBitY - 8);
+    const boxBottom = Math.max(32, botBitY + 12);
+    const p1 = getPinAbsolutePos(comp, { id: '', name: '', x: -28, y: boxTop });
+    const p2 = getPinAbsolutePos(comp, { id: '', name: '', x: 28, y: boxBottom });
     return {
       minX: Math.min(p1.x, p2.x),
       maxX: Math.max(p1.x, p2.x),

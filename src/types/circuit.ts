@@ -85,7 +85,7 @@ export interface CircuitComponent {
     secondaryCurrent?: number; // for Transformer
     measuredResistance?: number; // for Ohmmeter (Infinity = OL, NaN = Live Error)
     rpm?: number; // for DC / AC Motors
-    digitalValue?: number; // for ADC / DAC (0..15)
+    digitalValue?: number; // for ADC / DAC (0..(2^resolution - 1))
     logicOutput?: boolean; // for Logic Gates / 555 Timer
     segments?: number[]; // for 7-Segment Display [a,b,c,d,e,f,g,dp] brightness 0..1
   };
@@ -123,6 +123,7 @@ export interface ComponentParams {
   transconductance?: number; // Gain parameter K in A/V^2 (e.g. 0.05)
   rdsOn?: number; // On-state saturation resistance (e.g. 0.2 ohm)
   vref?: number; // Reference voltage for ADC / DAC
+  resolution?: 4 | 8 | 10 | 12; // Bit resolution for ADC / DAC
   commonMode?: 'cathode' | 'anode'; // Common mode for 7-Segment Display
 
   // OpAmp

@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-stage: #111113;
+    --bg-panel: #18181b;
+    --bg-elevated: #222227;
+    --bg-well: #0d0d0f;
+    --border-hairline: #27272a;
+    --accent-signal: #f97316;
+  }
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;
@@ -11,6 +23,9 @@
   .pb-safe {
     padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
+  .font-display {
+    font-family: 'Archivo', 'IBM Plex Sans', sans-serif;
+  }
 }
 
 html, body, #root {
@@ -20,25 +35,97 @@ html, body, #root {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  background-color: #111113;
+  color: #f4f4f5;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   user-select: none;
   -webkit-user-select: none;
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+h1, h2, h3, .font-display {
+  font-family: 'Archivo', 'IBM Plex Sans', sans-serif;
 }
 
 code, kbd, samp, pre, .font-mono {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Desktop custom dark scrollbars */
+button, [role="button"], input, select {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 1.5px solid #f97316;
+  outline-offset: 2px;
+}
+
+/* Precision Tactile Fader Styling for Range Inputs */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: #2e2e34;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  background: #f4f4f5;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  background: #ffffff;
+  transform: scale(1.1);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(0.95);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: #2e2e34;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: none;
+  border-radius: 2px;
+  background: #f4f4f5;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+/* Clean Neutral Scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2b2f3a transparent;
+  scrollbar-color: #2e2e34 transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 *::-webkit-scrollbar-track {
@@ -46,10 +133,10 @@ code, kbd, samp, pre, .font-mono {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #2b2f3a;
+  background-color: #2e2e34;
   border-radius: 9999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #3d4354;
+  background-color: #3f3f46;
 }

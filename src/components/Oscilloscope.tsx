@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useState, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   Maximize2,
@@ -561,417 +562,428 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     measurements,
   ]);
 
-  if (!isOpen) {
-    return null;
-  }
-
   return (
-    <div
-      className={`border-t border-[#252831] bg-[#121418] flex flex-col transition-all duration-200 select-none z-30 shrink-0 ${
-        isExpanded ? 'h-[400px] md:h-[460px]' : 'h-[285px] md:h-[310px]'
-      }`}
-    >
-      {/* Top Header Controls Bar */}
-      <div className="h-9 px-2 md:px-3 bg-[#15171c] border-b border-[#252831] flex items-center justify-between text-xs text-[#cfd3dd] shrink-0 gap-1.5 overflow-hidden">
-        {/* Left: Scope title and V / I toggles */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1 font-semibold text-[#f97316]">
-            <Activity className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-[#94a3b8] text-[11px] font-mono uppercase tracking-wider hidden sm:inline">
-              Scope
-            </span>
-          </div>
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 20 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className={`border-t border-[#27272a] bg-[#18181b] flex flex-col transition-[height] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] select-none z-30 shrink-0 ${
+            isExpanded ? 'h-[400px] md:h-[460px]' : 'h-[285px] md:h-[310px]'
+          }`}
+        >
+          {/* Top Header Controls Bar */}
+          <div className="h-9 px-3 md:px-4 bg-[#18181b] border-b border-[#27272a] flex items-center justify-between text-xs text-[#e4e4e7] shrink-0 gap-2 overflow-hidden">
+            {/* Left: Scope title and V / I segmented switch */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-1.5 font-display font-semibold text-[#fafafa]">
+                <Activity className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+                <span className="text-xs tracking-tight hidden sm:inline">
+                  Oscilloscope
+                </span>
+              </div>
 
-          <div className="h-3.5 w-px bg-[#262832] mx-0.5" />
+              <div className="h-3.5 w-px bg-[#27272a]" />
 
-          {/* Clean V and I Toggles */}
-          <div className="flex items-center bg-[#181a20] p-0.5 rounded-lg border border-[#2a2e38] text-[11px] font-mono font-bold shrink-0">
-            <button
-              onClick={onToggleVoltage}
-              className={`px-2.5 py-0.5 rounded transition-all cursor-pointer ${
-                showVoltage
-                  ? 'bg-[#293242] text-[#38bdf8] border border-[#38bdf8]/40 shadow-sm'
-                  : 'text-[#8b909f] hover:text-white'
-              }`}
-              title={probes.length > 1 ? 'Show Voltage across all probed channels' : 'Toggle Voltage (V)'}
-            >
-              V
-            </button>
-            <button
-              onClick={onToggleCurrent}
-              className={`px-2.5 py-0.5 rounded transition-all cursor-pointer ${
-                showCurrent
-                  ? 'bg-[#3b2b1b] text-[#fbbf24] border border-[#f59e0b]/40 shadow-sm'
-                  : 'text-[#8b909f] hover:text-white'
-              }`}
-              title={probes.length > 1 ? 'Show Current across all probed channels' : 'Toggle Current (I)'}
-            >
-              I
-            </button>
-          </div>
-        </div>
-
-        {/* Right Header Utility Actions */}
-        <div className="flex items-center gap-1 shrink-0">
-          {/* Pause / Run */}
-          <button
-            onClick={onTogglePause}
-            className={`px-2 py-0.5 rounded flex items-center gap-1 font-medium text-[10px] transition-colors cursor-pointer border shrink-0 ${
-              isPaused
-                ? 'bg-[#241f17] text-[#fbbf24] border-[#d97706]/40 hover:bg-[#2c2419]'
-                : 'bg-[#17231c] text-[#34d399] border-[#059669]/40 hover:bg-[#1d2d23]'
-            }`}
-            title={isPaused ? 'Resume trace' : 'Hold trace'}
-          >
-            {isPaused ? <Play className="w-2.5 h-2.5" /> : <Pause className="w-2.5 h-2.5" />}
-            <span>{isPaused ? 'HOLD' : 'RUN'}</span>
-          </button>
-
-          <button
-            onClick={onClearSamples}
-            title="Clear waveform buffer"
-            className="p-1 rounded hover:bg-[#22252e] text-[#8b909f] hover:text-[#dce0e8] transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-          </button>
-
-          {/* Auto Setup Button */}
-          <button
-            onClick={handleAutoSet}
-            title="Auto-scale volts and timebase to center waveform"
-            className="px-2 py-0.5 rounded bg-[#1a2230] hover:bg-[#222e42] text-[#38bdf8] border border-[#26354a] text-[10px] font-mono font-semibold flex items-center transition-colors cursor-pointer"
-          >
-            <span>AUTO</span>
-          </button>
-
-          {/* Controls Settings Toggle */}
-          <button
-            onClick={() => setShowControlsDrawer(!showControlsDrawer)}
-            title="Adjust Timebase & Scale"
-            className={`p-1 rounded flex items-center justify-center border transition-colors cursor-pointer ${
-              showControlsDrawer
-                ? 'bg-[#293242] text-[#38bdf8] border-[#38bdf8]/40'
-                : 'border-[#2a2e38] hover:bg-[#22252e] text-[#8b909f]'
-            }`}
-          >
-            <Sliders className="w-3 h-3" />
-          </button>
-
-          {/* Expand/Collapse */}
-          <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            title={isExpanded ? 'Collapse size' : 'Expand size'}
-            className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
-          >
-            {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          </button>
-
-          {/* Close Panel Button */}
-          {onClose && (
-            <button
-              onClick={onClose}
-              title="Close Oscilloscope"
-              className="p-1 rounded hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 border border-transparent hover:border-rose-900/40 transition-colors cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Dedicated Channel Probes Bar (Second Row: Completely visible on next line) */}
-      <div className="h-7.5 px-2 md:px-3 bg-[#111317] border-b border-[#21242c] flex items-center justify-between text-xs text-[#cfd3dd] shrink-0 gap-2 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-[10px] uppercase font-mono text-[#64748b] tracking-wider shrink-0 font-semibold">
-            Channels ({probes.length}/3):
-          </span>
-          {probes.length === 0 ? (
-            <span className="text-[11px] font-mono text-[#64748b] italic">
-              None — select any component or wire on canvas
-            </span>
-          ) : (
-            probes.map((probe, idx) => {
-              const isActive = idx === activeChannelIndex;
-              return (
-                <div
-                  key={probe.id + idx}
-                  onClick={() => onSelectChannel(idx)}
-                  className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-mono transition-all cursor-pointer shrink-0 ${
-                    isActive
-                      ? 'bg-[#1b222d] text-white shadow-sm ring-1 ring-sky-500/20'
-                      : 'bg-[#15171e] text-[#8b909f] hover:text-[#dce0e8] hover:bg-[#1a1e27]'
+              {/* V and I Toggles (Borderless Segmented Well) */}
+              <div className="flex items-center bg-[#111113] p-0.5 rounded text-[11px] font-mono font-semibold shrink-0">
+                <button
+                  onClick={onToggleVoltage}
+                  className={`px-2.5 py-0.5 rounded active:scale-[0.96] transition-all cursor-pointer ${
+                    showVoltage
+                      ? 'bg-[#fafafa] text-[#111113]'
+                      : 'text-[#71717a] hover:text-white'
                   }`}
-                  style={{
-                    borderColor: isActive ? probe.color : '#252932',
-                  }}
+                  title={probes.length > 1 ? 'Show Voltage across all probed channels' : 'Toggle Voltage (V)'}
                 >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0 shadow-sm"
-                    style={{ backgroundColor: probe.color, boxShadow: `0 0 6px ${probe.color}` }}
-                  />
-                  <span className="font-semibold text-[10px] text-slate-400">CH{idx + 1}:</span>
-                  <span className="truncate max-w-[100px] sm:max-w-[160px] font-medium text-[#f1f5f9]">
-                    {probe.name}
-                  </span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveProbe(idx);
-                    }}
-                    title={`Remove ${probe.name} from Scope`}
-                    className="hover:text-rose-400 p-0.5 rounded text-[#64748b] transition-colors ml-0.5"
-                  >
-                    <X className="w-2.5 h-2.5" />
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <span className="text-[10px] text-[#64748b] hidden md:inline shrink-0 font-mono">
-          Click any canvas component to probe (max 3)
-        </span>
-      </div>
-
-      {/* Main Scope Body: Canvas + Live VoltSim HUD Bar */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* CRT Display Area */}
-        <div className="flex-1 relative bg-slate-950 p-1 md:p-1.5 flex flex-col overflow-hidden">
-          <div
-            ref={canvasContainerRef}
-            className="flex-1 relative rounded border border-slate-800/80 overflow-hidden shadow-inner"
-          >
-            <canvas ref={canvasRef} className="w-full h-full block" />
-          </div>
-
-          {/* VoltSim-Style Measurement Bar (Clean Pills) */}
-          <div className="h-8 mt-1 flex items-center justify-between px-2 text-[10px] sm:text-[11px] font-mono bg-[#14161b] rounded-lg border border-[#242832] text-slate-300 overflow-x-auto no-scrollbar shrink-0 gap-2">
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Channel badge pill */}
-              <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded border font-semibold text-[10px]"
-                style={{
-                  backgroundColor: probes.length > 0 ? `${activeColor}15` : '#1a1d24',
-                  borderColor: probes.length > 0 ? `${activeColor}40` : '#282c36',
-                  color: probes.length > 0 ? activeColor : '#64748b',
-                }}
-              >
-                <span
-                  className="w-2 h-2 rounded-sm"
-                  style={{ backgroundColor: probes.length > 0 ? activeColor : '#475569' }}
-                />
-                <span>{activeProbe?.name || 'No Probe'}</span>
-              </div>
-
-              {/* VoltSim Max Pill */}
-              <div className="flex items-center gap-1 bg-[#1a1d24] px-2 py-0.5 rounded border border-[#282c36]">
-                <span className="text-[#8b909f] font-sans text-[10px]">Max</span>
-                <span className="font-bold text-[#e2e8f0]">
-                  {probes.length === 0
-                    ? '--'
-                    : showCurrent && !showVoltage
-                    ? formatCurrent(measurements.imax)
-                    : formatVoltage(measurements.vmax)}
-                </span>
-              </div>
-
-              {/* VoltSim Min Pill */}
-              <div className="flex items-center gap-1 bg-[#1a1d24] px-2 py-0.5 rounded border border-[#282c36]">
-                <span className="text-[#8b909f] font-sans text-[10px]">Min</span>
-                <span className="font-bold text-[#e2e8f0]">
-                  {probes.length === 0
-                    ? '--'
-                    : showCurrent && !showVoltage
-                    ? formatCurrent(measurements.imin)
-                    : formatVoltage(measurements.vmin)}
-                </span>
-              </div>
-
-              {/* VoltSim Freq Pill */}
-              <div className="flex items-center gap-1 bg-[#1a1d24] px-2 py-0.5 rounded border border-[#282c36]">
-                <span className="text-[#8b909f] font-sans text-[10px]">Freq</span>
-                <span className="font-bold text-sky-400">
-                  {probes.length > 0 && measurements.freq > 0 ? `${measurements.freq.toFixed(1)} Hz` : '--'}
-                </span>
-              </div>
-
-              {/* VoltSim RMS Pill */}
-              <div className="flex items-center gap-1 bg-[#1a1d24] px-2 py-0.5 rounded border border-[#282c36]">
-                <span className="text-[#8b909f] font-sans text-[10px]">RMS</span>
-                <span className="font-bold text-amber-400">
-                  {probes.length === 0
-                    ? '--'
-                    : showCurrent && !showVoltage
-                    ? formatCurrent(measurements.irms)
-                    : formatVoltage(measurements.vrms)}
-                </span>
+                  V
+                </button>
+                <button
+                  onClick={onToggleCurrent}
+                  className={`px-2.5 py-0.5 rounded active:scale-[0.96] transition-all cursor-pointer ${
+                    showCurrent
+                      ? 'bg-[#f97316] text-[#09090b]'
+                      : 'text-[#71717a] hover:text-white'
+                  }`}
+                  title={probes.length > 1 ? 'Show Current across all probed channels' : 'Toggle Current (I)'}
+                >
+                  I
+                </button>
               </div>
             </div>
 
-            {/* Quick Timebase / Volts indicator */}
-            <div className="text-[10px] text-[#8b909f] shrink-0 font-medium">
-              <span>{voltsPerDiv >= 1 ? `${voltsPerDiv}V` : `${voltsPerDiv * 1000}mV`}/div</span>
-              <span className="mx-1">•</span>
-              <span>{timebase >= 1 ? `${timebase}s` : timebase >= 0.001 ? `${timebase * 1000}ms` : `${timebase * 1e6}µs`}/div</span>
+            {/* Right Header Utility Actions (Zero Button Borders) */}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={onTogglePause}
+                className={`px-2 py-1 rounded flex items-center gap-1 font-medium text-[11px] active:scale-[0.96] transition-all cursor-pointer shrink-0 ${
+                  isPaused
+                    ? 'bg-[#f97316] text-[#09090b] font-semibold'
+                    : 'bg-[#27272a] hover:bg-[#323238] text-[#fafafa]'
+                }`}
+                title={isPaused ? 'Resume trace' : 'Hold trace'}
+              >
+                {isPaused ? <Play className="w-2.5 h-2.5 fill-current" /> : <Pause className="w-2.5 h-2.5 fill-current text-[#f97316]" />}
+                <span>{isPaused ? 'Hold' : 'Run'}</span>
+              </button>
+
+              <button
+                onClick={onClearSamples}
+                title="Clear waveform buffer"
+                className="p-1.5 rounded hover:bg-white/[0.08] text-[#a1a1aa] hover:text-white active:scale-[0.96] transition-all cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+
+              <button
+                onClick={handleAutoSet}
+                title="Auto-scale volts and timebase to center waveform"
+                className="px-2 py-1 rounded bg-[#27272a] hover:bg-[#323238] text-[#fafafa] text-[10px] font-mono font-semibold flex items-center active:scale-[0.96] transition-all cursor-pointer"
+              >
+                <span>Auto</span>
+              </button>
+
+              <button
+                onClick={() => setShowControlsDrawer(!showControlsDrawer)}
+                title="Adjust Timebase & Scale"
+                className={`p-1.5 rounded flex items-center justify-center active:scale-[0.96] transition-all cursor-pointer ${
+                  showControlsDrawer
+                    ? 'bg-[#fafafa] text-[#111113]'
+                    : 'hover:bg-white/[0.08] text-[#a1a1aa] hover:text-white'
+                }`}
+              >
+                <Sliders className="w-3 h-3" />
+              </button>
+
+              <button
+                onClick={() => setIsExpanded(!isExpanded)}
+                title={isExpanded ? 'Collapse size' : 'Expand size'}
+                className="p-1.5 rounded hover:bg-white/[0.08] text-[#a1a1aa] hover:text-white active:scale-[0.96] transition-all cursor-pointer"
+              >
+                {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+
+              {onClose && (
+                <button
+                  onClick={onClose}
+                  title="Close Oscilloscope"
+                  className="p-1.5 rounded hover:bg-[#f87171]/15 text-[#a1a1aa] hover:text-[#f87171] active:scale-[0.96] transition-all cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
-        </div>
 
-        {/* Slide-out Instrument Controls Drawer */}
-        {showControlsDrawer && (
-          <div className="w-64 md:w-72 border-l border-slate-800 bg-[#14171d] flex flex-col text-xs text-slate-300 overflow-hidden shrink-0">
-            {/* Control Tabs */}
-            <div className="flex border-b border-slate-800 bg-slate-950/80 shrink-0">
-              <button
-                onClick={() => setActiveTab('signal')}
-                className={`flex-1 py-1.5 text-[11px] font-semibold text-center border-b-2 transition-colors cursor-pointer ${
-                  activeTab === 'signal'
-                    ? 'border-sky-500 text-sky-400 bg-slate-900/60'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                VOLTS
-              </button>
-              <button
-                onClick={() => setActiveTab('timebase')}
-                className={`flex-1 py-1.5 text-[11px] font-semibold text-center border-b-2 transition-colors cursor-pointer ${
-                  activeTab === 'timebase'
-                    ? 'border-pink-500 text-pink-400 bg-slate-900/60'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                TIME
-              </button>
-              <button
-                onClick={() => setActiveTab('trigger')}
-                className={`flex-1 py-1.5 text-[11px] font-semibold text-center border-b-2 transition-colors cursor-pointer ${
-                  activeTab === 'trigger'
-                    ? 'border-amber-500 text-amber-400 bg-slate-900/60'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                TRIG
-              </button>
-            </div>
-
-            <div className="flex-1 p-2.5 overflow-y-auto space-y-2.5">
-              {activeTab === 'signal' && (
-                <div className="space-y-2.5">
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-slate-400">Volts / Div:</span>
-                      <span className="font-mono text-sky-400 font-bold">
-                        {voltsPerDiv >= 1 ? `${voltsPerDiv}V` : `${voltsPerDiv * 1000}mV`} / div
-                      </span>
-                    </div>
-                    <select
-                      value={voltsPerDiv}
-                      onChange={(e) => onVoltsPerDivChange(parseFloat(e.target.value))}
-                      className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-sky-500 font-mono"
+          {/* Dedicated Channel Probes Bar */}
+          <div className="h-8 px-3 md:px-4 bg-[#141417] border-b border-[#27272a] flex items-center justify-between text-xs text-[#d4d4d8] shrink-0 gap-2 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-mono text-[#71717a] shrink-0 tabular-nums">
+                Channels {probes.length}/3
+              </span>
+              {probes.length === 0 ? (
+                <span className="text-[11px] text-[#52525b]">
+                  Select any component or wire on canvas to trace
+                </span>
+              ) : (
+                probes.map((probe, idx) => {
+                  const isActive = idx === activeChannelIndex;
+                  return (
+                    <div
+                      key={probe.id + idx}
+                      onClick={() => onSelectChannel(idx)}
+                      className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer shrink-0 ${
+                        isActive
+                          ? 'bg-[#27272a] text-[#fafafa]'
+                          : 'text-[#a1a1aa] hover:text-[#fafafa] hover:bg-white/[0.05]'
+                      }`}
                     >
-                      {VOLTS_PER_DIV_OPTIONS.map((opt) => (
-                        <option key={opt.val} value={opt.val}>
-                          {opt.label} / div
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px]">
-                      <span className="text-slate-400">Vertical Offset:</span>
-                      <span className="font-mono text-slate-200">{offsetY.toFixed(1)} div</span>
+                      <span
+                        className="w-1.5 h-3 rounded-[1px] shrink-0"
+                        style={{ backgroundColor: probe.color }}
+                      />
+                      <span className="text-[10px] text-[#71717a]">CH{idx + 1}</span>
+                      <span className="truncate max-w-[100px] sm:max-w-[160px] font-medium">
+                        {probe.name}
+                      </span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveProbe(idx);
+                        }}
+                        title={`Remove ${probe.name} from Scope`}
+                        className="hover:text-[#f87171] p-0.5 rounded text-[#71717a] transition-colors ml-0.5 cursor-pointer"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
                     </div>
-                    <input
-                      type="range"
-                      min="-4"
-                      max="4"
-                      step="0.2"
-                      value={offsetY}
-                      onChange={(e) => onOffsetYChange(parseFloat(e.target.value))}
-                      className="w-full accent-sky-500 cursor-pointer"
+                  );
+                })
+              )}
+            </div>
+
+            <span className="text-[10px] text-[#52525b] hidden md:inline shrink-0 font-mono">
+              Click component to probe (max 3)
+            </span>
+          </div>
+
+          {/* Main Scope Body: CRT Display + Telemetry Readout Bar */}
+          <div className="flex-1 flex overflow-hidden">
+            <div className="flex-1 relative bg-[#09090b] flex flex-col overflow-hidden">
+              <div
+                ref={canvasContainerRef}
+                className="flex-1 relative overflow-hidden"
+              >
+                <canvas ref={canvasRef} className="w-full h-full block" />
+              </div>
+
+              {/* Unified Benchtop Telemetry Bar */}
+              <div className="h-8 flex items-center justify-between text-[10px] sm:text-[11px] font-mono bg-[#141417] border-t border-[#27272a] text-[#d4d4d8] overflow-x-auto no-scrollbar shrink-0">
+                <div className="flex items-center divide-x divide-[#27272a] h-full shrink-0">
+                  <div className="flex items-center gap-1.5 px-3 h-full">
+                    <span
+                      className="w-1.5 h-3 rounded-[1px] shrink-0"
+                      style={{ backgroundColor: probes.length > 0 ? activeColor : '#52525b' }}
                     />
+                    <span
+                      className="font-semibold truncate max-w-[110px]"
+                      style={{ color: probes.length > 0 ? activeColor : '#71717a' }}
+                    >
+                      {activeProbe?.name || 'No Probe'}
+                    </span>
                   </div>
 
-                  <div className="space-y-1">
-                    <span className="text-slate-400 text-[11px] block">Coupling:</span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(['dc', 'ac'] as const).map((coup) => (
+                  <div className="flex items-center gap-1.5 px-3 h-full">
+                    <span className="text-[#71717a] font-sans text-[10px]">Max</span>
+                    <span className="font-semibold text-[#fafafa] tabular-nums">
+                      {probes.length === 0
+                        ? '--'
+                        : showCurrent && !showVoltage
+                        ? formatCurrent(measurements.imax)
+                        : formatVoltage(measurements.vmax)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 px-3 h-full">
+                    <span className="text-[#71717a] font-sans text-[10px]">Min</span>
+                    <span className="font-semibold text-[#fafafa] tabular-nums">
+                      {probes.length === 0
+                        ? '--'
+                        : showCurrent && !showVoltage
+                        ? formatCurrent(measurements.imin)
+                        : formatVoltage(measurements.vmin)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 px-3 h-full">
+                    <span className="text-[#71717a] font-sans text-[10px]">Freq</span>
+                    <span className="font-semibold text-[#fafafa] tabular-nums">
+                      {probes.length > 0 && measurements.freq > 0
+                        ? `${measurements.freq.toFixed(1)} Hz`
+                        : '--'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 px-3 h-full">
+                    <span className="text-[#71717a] font-sans text-[10px]">RMS</span>
+                    <span className="font-semibold text-[#f97316] tabular-nums">
+                      {probes.length === 0
+                        ? '--'
+                        : showCurrent && !showVoltage
+                        ? formatCurrent(measurements.irms)
+                        : formatVoltage(measurements.vrms)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Quick Timebase / Volts readout */}
+                <div className="px-3 text-[10px] text-[#71717a] shrink-0 tabular-nums border-l border-[#27272a] h-full flex items-center gap-1.5">
+                  <span>{voltsPerDiv >= 1 ? `${voltsPerDiv}V` : `${voltsPerDiv * 1000}mV`}/div</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {timebase >= 1
+                      ? `${timebase}s`
+                      : timebase >= 0.001
+                      ? `${timebase * 1000}ms`
+                      : `${timebase * 1e6}µs`}
+                    /div
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Animated Slide-out Instrument Controls Drawer */}
+            <AnimatePresence>
+              {showControlsDrawer && (
+                <motion.div
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="w-64 md:w-72 border-l border-[#27272a] bg-[#18181b] flex flex-col text-xs text-[#d4d4d8] overflow-hidden shrink-0"
+                >
+                  {/* Control Tabs */}
+                  <div className="flex border-b border-[#27272a] bg-[#141417] shrink-0">
+                    {(
+                      [
+                        { id: 'signal', label: 'Volts' },
+                        { id: 'timebase', label: 'Time' },
+                        { id: 'trigger', label: 'Trigger' },
+                      ] as const
+                    ).map((tab) => {
+                      const isActive = activeTab === tab.id;
+                      return (
                         <button
-                          key={coup}
-                          onClick={() => onCouplingChange(coup)}
-                          className={`py-1 rounded font-mono font-bold text-xs uppercase border transition-colors ${
-                            coupling === coup
-                              ? 'bg-sky-500/20 text-sky-300 border-sky-500'
-                              : 'border-slate-800 bg-slate-800/60 text-slate-400 hover:text-slate-200'
+                          key={tab.id}
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`relative flex-1 py-2 text-[11px] font-semibold text-center transition-colors cursor-pointer ${
+                            isActive
+                              ? 'text-[#fafafa]'
+                              : 'text-[#71717a] hover:text-[#d4d4d8]'
                           }`}
                         >
-                          {coup}
+                          {tab.label}
+                          {isActive && (
+                            <motion.div
+                              layoutId="scope-drawer-tab"
+                              transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                              className="absolute left-2 right-2 bottom-0 h-[2px] bg-[#f97316]"
+                            />
+                          )}
                         </button>
-                      ))}
-                    </div>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
 
-              {activeTab === 'timebase' && (
-                <div className="space-y-2.5">
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-slate-400">Time / Div:</span>
-                      <span className="font-mono text-pink-400 font-bold">
-                        {timebase >= 1 ? `${timebase}s` : timebase >= 0.001 ? `${timebase * 1000}ms` : `${timebase * 1e6}µs`}/div
-                      </span>
-                    </div>
-                    <select
-                      value={timebase}
-                      onChange={(e) => onTimebaseChange(parseFloat(e.target.value))}
-                      className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-pink-500 font-mono"
-                    >
-                      {TIMEBASE_OPTIONS.map((opt) => (
-                        <option key={opt.val} value={opt.val}>
-                          {opt.label} / div
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
+                  <div className="flex-1 p-3.5 overflow-y-auto space-y-3.5">
+                    {activeTab === 'signal' && (
+                      <div className="space-y-3.5">
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between items-center text-[11px]">
+                            <span className="text-[#a1a1aa]">Volts / Div</span>
+                            <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
+                              {voltsPerDiv >= 1 ? `${voltsPerDiv}V` : `${voltsPerDiv * 1000}mV`} / div
+                            </span>
+                          </div>
+                          <select
+                            value={voltsPerDiv}
+                            onChange={(e) => onVoltsPerDivChange(parseFloat(e.target.value))}
+                            className="w-full bg-[#111113] rounded px-2.5 py-1.5 text-xs text-[#fafafa] focus:outline-none font-mono cursor-pointer"
+                          >
+                            {VOLTS_PER_DIV_OPTIONS.map((opt) => (
+                              <option key={opt.val} value={opt.val}>
+                                {opt.label} / div
+                              </option>
+                            ))}
+                          </select>
+                        </div>
 
-              {activeTab === 'trigger' && (
-                <div className="space-y-2.5">
-                  <div className="space-y-1">
-                    <span className="text-slate-400 text-[11px] block">Slope Edge:</span>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() => setTriggerEdge('rising')}
-                        className={`py-1 rounded font-bold text-xs border ${
-                          triggerEdge === 'rising'
-                            ? 'bg-amber-500/20 text-amber-300 border-amber-500'
-                            : 'border-slate-800 bg-slate-800/60 text-slate-400'
-                        }`}
-                      >
-                        ▲ Rising
-                      </button>
-                      <button
-                        onClick={() => setTriggerEdge('falling')}
-                        className={`py-1 rounded font-bold text-xs border ${
-                          triggerEdge === 'falling'
-                            ? 'bg-amber-500/20 text-amber-300 border-amber-500'
-                            : 'border-slate-800 bg-slate-800/60 text-slate-400'
-                        }`}
-                      >
-                        ▼ Falling
-                      </button>
-                    </div>
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-[#a1a1aa]">Vertical Offset</span>
+                            <span className="font-mono text-[#fafafa] tabular-nums">
+                              {offsetY.toFixed(1)} div
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min="-4"
+                            max="4"
+                            step="0.2"
+                            value={offsetY}
+                            onChange={(e) => onOffsetYChange(parseFloat(e.target.value))}
+                            className="w-full h-5"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="text-[#a1a1aa] text-[11px] block">Coupling</span>
+                          <div className="grid grid-cols-2 gap-1 p-0.5 bg-[#111113] rounded-md">
+                            {(['dc', 'ac'] as const).map((coup) => (
+                              <button
+                                key={coup}
+                                onClick={() => onCouplingChange(coup)}
+                                className={`py-1 rounded font-mono font-semibold text-xs uppercase transition-colors cursor-pointer ${
+                                  coupling === coup
+                                    ? 'bg-[#fafafa] text-[#111113]'
+                                    : 'text-[#71717a] hover:text-white'
+                                }`}
+                              >
+                                {coup}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'timebase' && (
+                      <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between items-center text-[11px]">
+                            <span className="text-[#a1a1aa]">Time / Div</span>
+                            <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
+                              {timebase >= 1
+                                ? `${timebase}s`
+                                : timebase >= 0.001
+                                ? `${timebase * 1000}ms`
+                                : `${timebase * 1e6}µs`}
+                              /div
+                            </span>
+                          </div>
+                          <select
+                            value={timebase}
+                            onChange={(e) => onTimebaseChange(parseFloat(e.target.value))}
+                            className="w-full bg-[#111113] rounded px-2.5 py-1.5 text-xs text-[#fafafa] focus:outline-none font-mono cursor-pointer"
+                          >
+                            {TIMEBASE_OPTIONS.map((opt) => (
+                              <option key={opt.val} value={opt.val}>
+                                {opt.label} / div
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'trigger' && (
+                      <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <span className="text-[#a1a1aa] text-[11px] block">Slope Edge</span>
+                          <div className="grid grid-cols-2 gap-1 p-0.5 bg-[#111113] rounded-md">
+                            <button
+                              onClick={() => setTriggerEdge('rising')}
+                              className={`py-1 rounded font-semibold text-xs transition-colors cursor-pointer ${
+                                triggerEdge === 'rising'
+                                  ? 'bg-[#fafafa] text-[#111113]'
+                                  : 'text-[#71717a] hover:text-white'
+                              }`}
+                            >
+                              ▲ Rising
+                            </button>
+                            <button
+                              onClick={() => setTriggerEdge('falling')}
+                              className={`py-1 rounded font-semibold text-xs transition-colors cursor-pointer ${
+                                triggerEdge === 'falling'
+                                  ? 'bg-[#fafafa] text-[#111113]'
+                                  : 'text-[#71717a] hover:text-white'
+                              }`}
+                            >
+                              ▼ Falling
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
+                </motion.div>
               )}
-            </div>
+            </AnimatePresence>
           </div>
-        )}
-      </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

@@ -4,10 +4,9 @@
  */
 
 import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
-  Zap,
   Activity,
-  Layers,
   ShieldAlert,
   X,
 } from 'lucide-react';
@@ -30,113 +29,105 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
   selectedComponent,
   selectedWire,
   onUpdateComponentParams,
-  onRotateComponent,
-  onDuplicateComponent,
-  onDeleteSelected,
   onClose,
   isMobileOpen = false,
   onOpenScope,
 }) => {
-  if (!selectedComponent && !selectedWire) return null;
+  const isVisible = Boolean(selectedComponent || selectedWire);
 
-  const bodyContent = (
-    <div className="flex flex-col h-full bg-[#15171b] text-xs text-[#cfd3dd] select-none">
+  const inputCls =
+    'w-full bg-[#111113] rounded px-2.5 py-1.5 pr-9 text-xs font-mono text-[#fafafa] placeholder-[#52525b] focus:outline-none transition-colors';
+
+  const bodyContent = isVisible ? (
+    <div className="flex flex-col h-full bg-[#18181b] text-xs text-[#d4d4d8] select-none">
       {/* Mobile Grab Handle */}
-      <div className="w-10 h-1 bg-[#323642] rounded-full mx-auto mt-2 mb-1 md:hidden" />
+      <div className="w-10 h-1 bg-[#3f3f46] rounded-full mx-auto mt-2.5 mb-1 md:hidden" />
 
       {/* Header */}
-      <div className="p-3 border-b border-[#252831] flex items-center justify-between bg-[#17191e]">
-        <div className="flex items-center gap-2">
-          <div className="p-1 rounded-md bg-[#22252e] border border-[#2d313b] text-[#cfd3dd]">
-            {selectedComponent ? <Layers className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5" />}
+      <div className="px-4 py-3 border-b border-[#27272a] flex items-center justify-between shrink-0">
+        <div className="min-w-0">
+          <div className="font-display font-semibold text-[13px] text-[#fafafa] truncate">
+            {selectedComponent ? selectedComponent.name : 'Wire Segment'}
           </div>
-          <div>
-            <div className="font-semibold text-[#f0f2f6]">
-              {selectedComponent ? selectedComponent.name : 'Wire Segment'}
-            </div>
-            <div className="text-[10px] text-[#717684] font-mono">
-              {selectedComponent ? selectedComponent.id : selectedWire?.id}
-            </div>
+          <div className="text-[11px] text-[#71717a]">
+            {selectedComponent
+              ? `${selectedComponent.pins.length} ${selectedComponent.pins.length === 1 ? 'terminal' : 'terminals'}`
+              : 'Circuit node connection'}
           </div>
         </div>
         <button
           onClick={onClose}
-          className="text-[#717684] hover:text-white p-1 rounded-md hover:bg-[#252831] transition-colors cursor-pointer"
+          className="text-[#71717a] hover:text-white p-1.5 rounded hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
           aria-label="Close inspector"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-4">
-        {/* Component Live Telemetry Readings */}
+      <div className="flex-1 overflow-y-auto divide-y divide-[#27272a]">
+        {/* Component Live Telemetry Readings (Flat Architectural Strip) */}
         {selectedComponent && selectedComponent.state && (
-          <div className="p-2.5 rounded-lg bg-[#1a1c22] border border-[#262832] space-y-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#717684] block">
-              Live Readings
-            </span>
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="bg-[#121317] p-2 rounded-md border border-[#22242e]">
-                <span className="text-[#717684] text-[10px] block">Voltage Drop</span>
-                <span className="text-[#38bdf8] font-bold">
+          <div className="px-4 py-3.5 space-y-3">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <span className="text-[#71717a] text-[11px] block mb-0.5">Voltage Drop</span>
+                <span className="font-mono text-[#fafafa] font-semibold text-base tabular-nums">
                   {formatVoltage(selectedComponent.state.voltageDrop ?? 0)}
                 </span>
               </div>
-              <div className="bg-[#121317] p-2 rounded-md border border-[#22242e]">
-                <span className="text-[#717684] text-[10px] block">Current</span>
-                <span className="text-[#34d399] font-bold">
+              <div>
+                <span className="text-[#71717a] text-[11px] block mb-0.5">Current</span>
+                <span className="font-mono text-[#f97316] font-semibold text-base tabular-nums">
                   {formatCurrent(selectedComponent.state.current ?? 0)}
-                </span>
-              </div>
-              <div className="bg-[#121317] p-2 rounded-md border border-[#22242e] col-span-2 flex items-center justify-between">
-                <span className="text-[#717684] text-[10px]">Power Dissipated:</span>
-                <span className="text-[#fbbf24] font-bold">
-                  {((selectedComponent.state.power ?? 0) * 1000).toFixed(2)} mW
                 </span>
               </div>
             </div>
 
-            {/* LED Status warnings */}
+            <div className="flex items-center justify-between text-[11px] pt-1">
+              <span className="text-[#71717a]">Power Dissipated</span>
+              <span className="font-mono text-[#e4e4e7] font-medium tabular-nums">
+                {((selectedComponent.state.power ?? 0) * 1000).toFixed(2)} mW
+              </span>
+            </div>
+
             {selectedComponent.type === 'led' && (
-              <div className="mt-1 pt-1 border-t border-slate-800 flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">Emission:</span>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#71717a]">Emission</span>
                 {selectedComponent.state.isBlown ? (
-                  <span className="text-rose-400 font-bold flex items-center gap-1">
+                  <span className="text-[#f87171] font-semibold flex items-center gap-1">
                     <ShieldAlert className="w-3.5 h-3.5" /> Overcurrent Blown
                   </span>
                 ) : (
-                  <span className="text-emerald-400 font-semibold">
+                  <span className="font-mono text-[#4ade80] font-medium tabular-nums">
                     {Math.round((selectedComponent.state.brightness ?? 0) * 100)}% Glow
                   </span>
                 )}
               </div>
             )}
 
-            {/* Transformer Secondary Telemetry */}
             {selectedComponent.type === 'transformer' && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] grid grid-cols-2 gap-2 text-[11px] font-mono">
-                <div className="bg-[#121317] p-1.5 rounded border border-[#22242e]">
-                  <span className="text-[#717684] text-[10px] block font-sans">Secondary V</span>
-                  <span className="text-sky-300 font-bold">
+              <div className="grid grid-cols-2 gap-4 pt-1">
+                <div>
+                  <span className="text-[#71717a] text-[11px] block">Secondary V</span>
+                  <span className="font-mono text-[#f4f4f5] font-semibold tabular-nums">
                     {formatVoltage(selectedComponent.state.secondaryVoltage ?? 0)}
                   </span>
                 </div>
-                <div className="bg-[#121317] p-1.5 rounded border border-[#22242e]">
-                  <span className="text-[#717684] text-[10px] block font-sans">Secondary I</span>
-                  <span className="text-emerald-300 font-bold">
+                <div>
+                  <span className="text-[#71717a] text-[11px] block">Secondary I</span>
+                  <span className="font-mono text-[#f97316] font-semibold tabular-nums">
                     {formatCurrent(selectedComponent.state.secondaryCurrent ?? 0)}
                   </span>
                 </div>
               </div>
             )}
 
-            {/* Relay Coil Contact Status */}
             {selectedComponent.type === 'relay' && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">Contact State:</span>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#71717a]">Contact State</span>
                 <span
-                  className={`font-mono font-bold ${
-                    selectedComponent.state.energized ? 'text-emerald-400' : 'text-amber-400'
+                  className={`font-mono font-semibold ${
+                    selectedComponent.state.energized ? 'text-[#4ade80]' : 'text-[#fbbf24]'
                   }`}
                 >
                   {selectedComponent.state.energized ? 'ENERGIZED (COM → NO)' : 'IDLE (COM → NC)'}
@@ -144,56 +135,52 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               </div>
             )}
 
-            {/* Ohmmeter Telemetry */}
             {selectedComponent.type === 'ohmmeter' && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-400 font-sans">Measured R:</span>
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-[#71717a] font-sans">Measured R</span>
                 {(() => {
                   const mr = selectedComponent.state.measuredResistance;
                   if (mr !== undefined && Number.isNaN(mr)) {
-                    return <span className="text-rose-400 font-bold">LIVE! (External V)</span>;
+                    return <span className="text-[#f87171] font-semibold">LIVE! (External V)</span>;
                   }
                   if (mr === undefined || !Number.isFinite(mr) || mr > 1e8) {
-                    return <span className="text-amber-400 font-bold">OL (Open Loop)</span>;
+                    return <span className="text-[#fbbf24] font-semibold">OL (Open Loop)</span>;
                   }
-                  return <span className="text-emerald-400 font-bold">{formatResistance(mr)}</span>;
+                  return <span className="text-[#4ade80] font-semibold">{formatResistance(mr)}</span>;
                 })()}
               </div>
             )}
 
-            {/* Incandescent Bulb Status */}
             {selectedComponent.type === 'incandescent_bulb' && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">Filament Glow:</span>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#71717a]">Filament Glow</span>
                 {selectedComponent.state.isBlown ? (
-                  <span className="text-rose-400 font-bold flex items-center gap-1">
+                  <span className="text-[#f87171] font-semibold flex items-center gap-1">
                     <ShieldAlert className="w-3.5 h-3.5" /> Filament Blown
                   </span>
                 ) : (
-                  <span className="text-amber-300 font-mono font-semibold">
+                  <span className="text-[#fbbf24] font-mono font-semibold tabular-nums">
                     {Math.round((selectedComponent.state.brightness ?? 0) * 100)}%
                   </span>
                 )}
               </div>
             )}
 
-            {/* DC & AC Motor Telemetry */}
             {(selectedComponent.type === 'dc_motor' || selectedComponent.type === 'ac_motor') && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-400 font-sans">Shaft Speed:</span>
-                <span className="text-cyan-400 font-bold">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-[#71717a] font-sans">Shaft Speed</span>
+                <span className="text-[#fafafa] font-semibold tabular-nums">
                   {Math.round(selectedComponent.state.rpm ?? 0)} RPM
                 </span>
               </div>
             )}
 
-            {/* 555 Timer Telemetry */}
             {selectedComponent.type === 'timer_555' && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-400 font-sans">Flip-Flop Output (Q):</span>
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-[#71717a] font-sans">Output (Q)</span>
                 <span
-                  className={`font-bold ${
-                    selectedComponent.state.logicOutput ? 'text-emerald-400' : 'text-slate-400'
+                  className={`font-semibold ${
+                    selectedComponent.state.logicOutput ? 'text-[#4ade80]' : 'text-[#71717a]'
                   }`}
                 >
                   {selectedComponent.state.logicOutput ? 'HIGH (1)' : 'LOW (0)'}
@@ -201,24 +188,25 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               </div>
             )}
 
-            {/* 4-Bit ADC & DAC Telemetry */}
-            {(selectedComponent.type === 'adc' || selectedComponent.type === 'dac') && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-400 font-sans">Digital Word:</span>
-                <span className="text-sky-300 font-bold">
-                  {(selectedComponent.state.digitalValue ?? 0).toString(2).padStart(4, '0')} (
-                  {selectedComponent.state.digitalValue ?? 0})
-                </span>
-              </div>
-            )}
+            {(selectedComponent.type === 'adc' || selectedComponent.type === 'dac') && (() => {
+              const res = selectedComponent.params.resolution ?? 4;
+              const val = selectedComponent.state?.digitalValue ?? 0;
+              return (
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-[#71717a] font-sans shrink-0">Digital Word</span>
+                  <span className="text-[#fafafa] font-semibold text-right truncate tabular-nums" title={val.toString(2).padStart(res, '0')}>
+                    {val.toString(2).padStart(res, '0')} ({val})
+                  </span>
+                </div>
+              );
+            })()}
 
-            {/* Logic Gate Telemetry */}
             {selectedComponent.type.startsWith('gate_') && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-400 font-sans">Logic Output (Y):</span>
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-[#71717a] font-sans">Logic Output (Y)</span>
                 <span
-                  className={`font-bold ${
-                    selectedComponent.state.logicOutput ? 'text-emerald-400' : 'text-slate-400'
+                  className={`font-semibold ${
+                    selectedComponent.state.logicOutput ? 'text-[#4ade80]' : 'text-[#71717a]'
                   }`}
                 >
                   {selectedComponent.state.logicOutput ? 'HIGH (1)' : 'LOW (0)'}
@@ -226,11 +214,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               </div>
             )}
 
-            {/* 7-Segment Display Telemetry */}
             {selectedComponent.type === 'seven_segment' && (
-              <div className="mt-1 pt-1.5 border-t border-[#262832] flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-400 font-sans">Lit Segments:</span>
-                <span className="text-emerald-300 font-bold">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-[#71717a] font-sans">Lit Segments</span>
+                <span className="text-[#fafafa] font-semibold">
                   {(() => {
                     const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'];
                     const segs = selectedComponent.state.segments || [];
@@ -245,20 +232,17 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
         {/* Wire Live Telemetry */}
         {selectedWire && (
-          <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Node Measurements
-            </span>
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="bg-slate-950/80 p-1.5 rounded border border-slate-800/80">
-                <span className="text-slate-400 text-[10px] block">Potential (V)</span>
-                <span className="text-sky-300 font-bold">
+          <div className="px-4 py-3.5">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <span className="text-[#71717a] text-[11px] block mb-0.5">Potential</span>
+                <span className="font-mono text-[#fafafa] font-semibold text-base tabular-nums">
                   {formatVoltage(selectedWire.voltage ?? 0)}
                 </span>
               </div>
-              <div className="bg-slate-950/80 p-1.5 rounded border border-slate-800/80">
-                <span className="text-slate-400 text-[10px] block">Branch Current</span>
-                <span className="text-emerald-300 font-bold">
+              <div>
+                <span className="text-[#71717a] text-[11px] block mb-0.5">Branch Current</span>
+                <span className="font-mono text-[#f97316] font-semibold text-base tabular-nums">
                   {formatCurrent(selectedWire.current ?? 0)}
                 </span>
               </div>
@@ -266,33 +250,29 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
           </div>
         )}
 
-        {/* Oscilloscope Waveform Button */}
+        {/* Scope Trigger Action */}
         {onOpenScope && (
-          <div className="p-2.5 rounded-lg bg-[#1a1c22] border border-[#262832]">
+          <div className="px-4 py-3">
             <button
               onClick={onOpenScope}
-              className="w-full py-2 px-3 rounded-md bg-[#1a2332] hover:bg-[#223045] active:bg-[#151c27] border border-[#2b4162] text-[#38bdf8] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-2 px-3 rounded bg-[#222227] hover:bg-[#2c2c33] active:scale-[0.98] text-[#fafafa] text-xs font-medium flex items-center justify-center gap-2 cursor-pointer transition-all"
               title="Open Oscilloscope to view waveform across this component's terminals"
             >
-              <Activity className="w-4 h-4 text-[#38bdf8]" />
-              <span>Inspect Terminal Waveform</span>
+              <Activity className="w-3.5 h-3.5 text-[#f97316]" />
+              <span>Inspect Waveform</span>
             </button>
           </div>
         )}
 
-        {/* Editable Parameters */}
+        {/* Editable Parameters (Zero nested boxes, clean hairline rows) */}
         {selectedComponent && (
-          <div className="space-y-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Properties
-            </span>
-
+          <>
             {/* Resistance Editor */}
             {selectedComponent.params.resistance !== undefined && (
-              <div className="space-y-1.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Resistance:</span>
-                  <span className="font-mono text-amber-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Resistance</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.resistance >= 1e6
                       ? `${(selectedComponent.params.resistance / 1e6).toFixed(2)} MΩ`
                       : selectedComponent.params.resistance >= 1e3
@@ -300,25 +280,22 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       : `${selectedComponent.params.resistance} Ω`}
                   </span>
                 </div>
-                {/* Numeric Input Field for Rating */}
-                <div className="flex items-center gap-1.5">
-                  <div className="relative flex-1">
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.1"
-                      value={selectedComponent.params.resistance}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (!isNaN(val) && val > 0) {
-                          onUpdateComponentParams(selectedComponent.id, { resistance: val });
-                        }
-                      }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
-                      placeholder="e.g. 1000"
-                    />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Ω</span>
-                  </div>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.1"
+                    value={selectedComponent.params.resistance}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      if (!isNaN(val) && val > 0) {
+                        onUpdateComponentParams(selectedComponent.id, { resistance: val });
+                      }
+                    }}
+                    className={inputCls}
+                    placeholder="e.g. 1000"
+                  />
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Ω</span>
                 </div>
                 <input
                   type="range"
@@ -331,32 +308,37 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       resistance: parseFloat(e.target.value),
                     })
                   }
-                  className="w-full accent-amber-500 cursor-pointer h-5"
+                  className="w-full h-5"
                 />
-                {/* Quick Presets */}
-                <div className="flex gap-1 pt-0.5 overflow-x-auto no-scrollbar">
-                  {[100, 330, 1000, 4700, 10000, 100000].map((rVal) => (
-                    <button
-                      key={rVal}
-                      onClick={() =>
-                        onUpdateComponentParams(selectedComponent.id, { resistance: rVal })
-                      }
-                      className="px-2 py-0.5 rounded bg-[#20232a] hover:bg-[#282c35] text-[10px] font-mono text-[#cfd3dd] border border-[#2d313b] shrink-0 cursor-pointer"
-                    >
-                      {rVal >= 1000 ? `${rVal / 1000}k` : `${rVal}Ω`}
-                    </button>
-                  ))}
+                <div className="flex gap-1 overflow-x-auto no-scrollbar">
+                  {[100, 330, 1000, 4700, 10000, 100000].map((rVal) => {
+                    const active = Math.abs(selectedComponent.params.resistance! - rVal) < 0.01;
+                    return (
+                      <button
+                        key={rVal}
+                        onClick={() =>
+                          onUpdateComponentParams(selectedComponent.id, { resistance: rVal })
+                        }
+                        className={`px-2 py-1 rounded text-[10px] font-mono shrink-0 cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                            : 'bg-[#222227] hover:bg-[#2c2c33] text-[#a1a1aa] hover:text-white'
+                        }`}
+                      >
+                        {rVal >= 1000 ? `${rVal / 1000}k` : `${rVal}Ω`}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-
             {/* Capacitance Editor */}
             {selectedComponent.params.capacitance !== undefined && (
-              <div className="space-y-1.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Capacitance:</span>
-                  <span className="font-mono text-cyan-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Capacitance</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.capacitance >= 1e-3
                       ? `${(selectedComponent.params.capacitance * 1e3).toFixed(1)} mF`
                       : selectedComponent.params.capacitance >= 1e-6
@@ -364,27 +346,23 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       : `${(selectedComponent.params.capacitance * 1e9).toFixed(1)} nF`}
                   </span>
                 </div>
-                {/* Direct Numeric Input in µF */}
-                <div className="flex items-center gap-1.5">
-                  <div className="relative flex-1">
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.001"
-                      value={((selectedComponent.params.capacitance ?? 1e-5) * 1e6).toFixed(2)}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (!isNaN(val) && val > 0) {
-                          onUpdateComponentParams(selectedComponent.id, { capacitance: val * 1e-6 });
-                        }
-                      }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
-                    />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">µF</span>
-                  </div>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.001"
+                    value={((selectedComponent.params.capacitance ?? 1e-5) * 1e6).toFixed(2)}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      if (!isNaN(val) && val > 0) {
+                        onUpdateComponentParams(selectedComponent.id, { capacitance: val * 1e-6 });
+                      }
+                    }}
+                    className={inputCls}
+                  />
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">µF</span>
                 </div>
-                {/* Presets */}
-                <div className="grid grid-cols-4 gap-1 pt-1">
+                <div className="grid grid-cols-4 gap-1">
                   {[
                     { label: '100nF', val: 1e-7 },
                     { label: '1µF', val: 1e-6 },
@@ -394,33 +372,36 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                     { label: '470µF', val: 4.7e-4 },
                     { label: '1mF', val: 1e-3 },
                     { label: '10mF', val: 1e-2 },
-                  ].map((cPreset) => (
-                    <button
-                      key={cPreset.label}
-                      onClick={() =>
-                        onUpdateComponentParams(selectedComponent.id, {
-                          capacitance: cPreset.val,
-                        })
-                      }
-                      className={`px-1 py-1 rounded text-[10px] font-mono border transition-colors cursor-pointer ${
-                        Math.abs((selectedComponent.params.capacitance || 0) - cPreset.val) < 1e-8
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500'
-                          : 'bg-[#15171b] hover:bg-[#20232a] text-[#8b909f] border-[#252830]'
-                      }`}
-                    >
-                      {cPreset.label}
-                    </button>
-                  ))}
+                  ].map((cPreset) => {
+                    const active = Math.abs((selectedComponent.params.capacitance || 0) - cPreset.val) < 1e-8;
+                    return (
+                      <button
+                        key={cPreset.label}
+                        onClick={() =>
+                          onUpdateComponentParams(selectedComponent.id, {
+                            capacitance: cPreset.val,
+                          })
+                        }
+                        className={`px-1 py-1 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                            : 'bg-[#222227] hover:bg-[#2c2c33] text-[#a1a1aa] hover:text-white'
+                        }`}
+                      >
+                        {cPreset.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* Inductance Editor */}
             {selectedComponent.params.inductance !== undefined && (
-              <div className="space-y-1.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Inductance:</span>
-                  <span className="font-mono text-blue-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Inductance</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.inductance >= 1
                       ? `${selectedComponent.params.inductance} H`
                       : selectedComponent.params.inductance >= 1e-3
@@ -428,74 +409,75 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       : `${(selectedComponent.params.inductance * 1e6).toFixed(1)} µH`}
                   </span>
                 </div>
-                {/* Direct numeric input in mH */}
-                <div className="flex items-center gap-1.5">
-                  <div className="relative flex-1">
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.001"
-                      value={((selectedComponent.params.inductance ?? 1e-2) * 1e3).toFixed(2)}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (!isNaN(val) && val > 0) {
-                          onUpdateComponentParams(selectedComponent.id, { inductance: val * 1e-3 });
-                        }
-                      }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-blue-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
-                    />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">mH</span>
-                  </div>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.001"
+                    value={((selectedComponent.params.inductance ?? 1e-2) * 1e3).toFixed(2)}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      if (!isNaN(val) && val > 0) {
+                        onUpdateComponentParams(selectedComponent.id, { inductance: val * 1e-3 });
+                      }
+                    }}
+                    className={inputCls}
+                  />
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">mH</span>
                 </div>
-                <div className="grid grid-cols-4 gap-1 pt-1">
+                <div className="grid grid-cols-4 gap-1">
                   {[
                     { label: '100µH', val: 1e-4 },
                     { label: '1mH', val: 1e-3 },
                     { label: '10mH', val: 1e-2 },
                     { label: '100mH', val: 1e-1 },
-                  ].map((lPreset) => (
-                    <button
-                      key={lPreset.label}
-                      onClick={() =>
-                        onUpdateComponentParams(selectedComponent.id, {
-                          inductance: lPreset.val,
-                        })
-                      }
-                      className="px-1 py-1 rounded text-[10px] font-mono bg-[#15171b] hover:bg-[#20232a] text-[#8b909f] border border-[#252830] cursor-pointer"
-                    >
-                      {lPreset.label}
-                    </button>
-                  ))}
+                  ].map((lPreset) => {
+                    const active = Math.abs((selectedComponent.params.inductance || 0) - lPreset.val) < 1e-6;
+                    return (
+                      <button
+                        key={lPreset.label}
+                        onClick={() =>
+                          onUpdateComponentParams(selectedComponent.id, {
+                            inductance: lPreset.val,
+                          })
+                        }
+                        className={`px-1 py-1 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                            : 'bg-[#222227] hover:bg-[#2c2c33] text-[#a1a1aa] hover:text-white'
+                        }`}
+                      >
+                        {lPreset.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* DC Voltage Editor */}
             {selectedComponent.type === 'dc_source' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">DC Voltage:</span>
-                  <span className="font-mono text-emerald-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">DC Voltage</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.voltage ?? 9} V
                   </span>
                 </div>
-                {/* Direct numeric input */}
-                <div className="flex items-center gap-1.5">
-                  <div className="relative flex-1">
-                    <input
-                      type="number"
-                      step="any"
-                      value={selectedComponent.params.voltage ?? 9}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (!isNaN(val)) {
-                          onUpdateComponentParams(selectedComponent.id, { voltage: val });
-                        }
-                      }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-emerald-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
-                    />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
-                  </div>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    value={selectedComponent.params.voltage ?? 9}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      if (!isNaN(val)) {
+                        onUpdateComponentParams(selectedComponent.id, { voltage: val });
+                      }
+                    }}
+                    className={inputCls}
+                  />
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                 </div>
                 <input
                   type="range"
@@ -508,31 +490,38 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       voltage: parseFloat(e.target.value),
                     })
                   }
-                  className="w-full accent-emerald-500 cursor-pointer h-5"
+                  className="w-full h-5"
                 />
                 <div className="flex gap-1 overflow-x-auto no-scrollbar">
-                  {[1.5, 3.3, 5, 9, 12, 24].map((vVal) => (
-                    <button
-                      key={vVal}
-                      onClick={() =>
-                        onUpdateComponentParams(selectedComponent.id, { voltage: vVal })
-                      }
-                      className="flex-1 py-1 rounded bg-[#20232a] hover:bg-[#282c35] text-[10px] font-mono text-[#cfd3dd] border border-[#2d313b] shrink-0 cursor-pointer"
-                    >
-                      {vVal}V
-                    </button>
-                  ))}
+                  {[1.5, 3.3, 5, 9, 12, 24].map((vVal) => {
+                    const active = Math.abs((selectedComponent.params.voltage ?? 9) - vVal) < 0.01;
+                    return (
+                      <button
+                        key={vVal}
+                        onClick={() =>
+                          onUpdateComponentParams(selectedComponent.id, { voltage: vVal })
+                        }
+                        className={`flex-1 py-1 rounded text-[10px] font-mono shrink-0 cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                            : 'bg-[#222227] hover:bg-[#2c2c33] text-[#a1a1aa] hover:text-white'
+                        }`}
+                      >
+                        {vVal}V
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* AC Generator Editor */}
             {selectedComponent.type === 'ac_source' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Peak Voltage & Frequency:</span>
-                  <span className="font-mono text-sky-400 font-bold">
-                    {selectedComponent.params.voltage ?? 5} Vpk @ {selectedComponent.params.frequency ?? 50} Hz
+                  <span className="text-[#a1a1aa] font-medium">AC Signal</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
+                    {selectedComponent.params.voltage ?? 5} Vpk · {selectedComponent.params.frequency ?? 50} Hz
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -548,9 +537,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { voltage: val });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-sky-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Vpk</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Vpk</span>
                   </div>
                   <div className="relative">
                     <input
@@ -564,26 +553,25 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { frequency: val });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-sky-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Hz</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Hz</span>
                   </div>
                 </div>
 
-                {/* Waveform Selector */}
-                <div className="space-y-1 pt-1">
-                  <span className="text-[#8b909f] text-[11px]">Waveform:</span>
-                  <div className="grid grid-cols-3 gap-1">
+                <div className="space-y-1.5">
+                  <span className="text-[#71717a] text-[11px] block">Waveform</span>
+                  <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#111113] rounded-md">
                     {(['sine', 'square', 'triangle'] as const).map((w) => (
                       <button
                         key={w}
                         onClick={() =>
                           onUpdateComponentParams(selectedComponent.id, { waveform: w })
                         }
-                        className={`py-1 rounded text-[10px] font-bold uppercase border transition-colors cursor-pointer ${
+                        className={`py-1 rounded text-[10px] font-semibold uppercase transition-colors cursor-pointer ${
                           (selectedComponent.params.waveform || 'sine') === w
-                            ? 'bg-sky-500/20 text-sky-300 border-sky-500'
-                            : 'bg-[#15171b] text-[#8b909f] border-[#252830]'
+                            ? 'bg-[#fafafa] text-[#111113]'
+                            : 'text-[#a1a1aa] hover:text-white'
                         }`}
                       >
                         {w}
@@ -596,16 +584,16 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* Square Wave Generator Editor */}
             {selectedComponent.type === 'square_wave' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Square Wave:</span>
-                  <span className="font-mono text-amber-400 font-bold">
-                    ±{selectedComponent.params.voltage ?? 5}V @ {selectedComponent.params.frequency ?? 50}Hz
+                  <span className="text-[#a1a1aa] font-medium">Square Wave</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
+                    ±{selectedComponent.params.voltage ?? 5}V · {selectedComponent.params.frequency ?? 50}Hz
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Peak Amp</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Peak Amp</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -618,13 +606,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { voltage: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Frequency</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Frequency</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -637,14 +625,14 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { frequency: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Hz</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Hz</span>
                     </div>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#717684] block mb-0.5">DC Offset</span>
+                  <span className="text-[10px] text-[#71717a] block mb-1">DC Offset</span>
                   <div className="relative">
                     <input
                       type="number"
@@ -656,26 +644,26 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { dcOffset: val });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Pulse Wave Generator Editor (with Editable Duty Cycle) */}
+            {/* Pulse Wave Generator Editor */}
             {selectedComponent.type === 'pulse_gen' && (
-              <div className="space-y-2.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-3">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Pulse Wave Gen:</span>
-                  <span className="font-mono text-cyan-400 font-bold">
-                    {selectedComponent.params.voltage ?? 5}V • {selectedComponent.params.frequency ?? 50}Hz • {Math.round((selectedComponent.params.dutyCycle ?? 0.5) * 100)}%
+                  <span className="text-[#a1a1aa] font-medium">Pulse Generator</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
+                    {selectedComponent.params.voltage ?? 5}V · {selectedComponent.params.frequency ?? 50}Hz
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">High Voltage</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">High Voltage</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -688,13 +676,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { voltage: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Frequency</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Frequency</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -707,18 +695,17 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { frequency: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Hz</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Hz</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Duty Cycle Control */}
-                <div className="space-y-1.5 pt-1 border-t border-[#252831]">
+                <div className="space-y-2 pt-1">
                   <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-[#8b909f]">Duty Cycle:</span>
-                    <span className="font-mono text-cyan-300 font-bold">
+                    <span className="text-[#71717a]">Duty Cycle</span>
+                    <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                       {Math.round((selectedComponent.params.dutyCycle ?? 0.5) * 100)}%
                     </span>
                   </div>
@@ -736,9 +723,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { dutyCycle: clamped / 100 });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">%</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">%</span>
                   </div>
                   <input
                     type="range"
@@ -751,7 +738,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         dutyCycle: parseInt(e.target.value, 10) / 100,
                       })
                     }
-                    className="w-full accent-cyan-400 cursor-pointer h-5"
+                    className="w-full h-5"
                   />
                   <div className="grid grid-cols-5 gap-1">
                     {[10, 25, 50, 75, 90].map((dPct) => (
@@ -760,10 +747,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onClick={() =>
                           onUpdateComponentParams(selectedComponent.id, { dutyCycle: dPct / 100 })
                         }
-                        className={`py-1 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                        className={`py-1 rounded text-[10px] font-mono cursor-pointer transition-colors ${
                           Math.round((selectedComponent.params.dutyCycle ?? 0.5) * 100) === dPct
-                            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500'
-                            : 'bg-[#15171b] hover:bg-[#20232a] text-[#8b909f] border-[#252830]'
+                            ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                            : 'bg-[#222227] hover:bg-[#2c2c33] text-[#a1a1aa] hover:text-white'
                         }`}
                       >
                         {dPct}%
@@ -776,10 +763,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* Transformer Ratio & Winding Editor */}
             {selectedComponent.type === 'transformer' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Turns Ratio (Ns / Np):</span>
-                  <span className="font-mono text-sky-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Turns Ratio (Ns / Np)</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {(selectedComponent.params.turnsRatio ?? 1.0).toFixed(2)}x
                   </span>
                 </div>
@@ -796,11 +783,11 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onUpdateComponentParams(selectedComponent.id, { turnsRatio: val });
                       }
                     }}
-                    className="w-full bg-[#121317] border border-[#2d313b] focus:border-sky-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                    className="w-full bg-[#111113] rounded px-2.5 py-1.5 pr-12 text-xs font-mono text-[#fafafa] focus:outline-none"
                   />
-                  <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Ns/Np</span>
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Ns/Np</span>
                 </div>
-                <div className="grid grid-cols-5 gap-1 pt-0.5">
+                <div className="grid grid-cols-5 gap-1">
                   {[
                     { label: '10:1', val: 0.1 },
                     { label: '2:1', val: 0.5 },
@@ -813,10 +800,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       onClick={() =>
                         onUpdateComponentParams(selectedComponent.id, { turnsRatio: rPreset.val })
                       }
-                      className={`py-1 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                      className={`py-1 rounded text-[10px] font-mono cursor-pointer transition-colors ${
                         Math.abs((selectedComponent.params.turnsRatio ?? 1.0) - rPreset.val) < 0.01
-                          ? 'bg-sky-500/20 text-sky-300 border-sky-500'
-                          : 'bg-[#15171b] hover:bg-[#20232a] text-[#8b909f] border-[#252830]'
+                          ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                          : 'bg-[#222227] hover:bg-[#2c2c33] text-[#a1a1aa] hover:text-white'
                       }`}
                     >
                       {rPreset.label}
@@ -828,12 +815,12 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* Relay Coil & Threshold Editor */}
             {selectedComponent.type === 'relay' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Relay Coil Settings:</span>
+                  <span className="text-[#a1a1aa] font-medium">Relay Coil</span>
                   <span
-                    className={`font-mono font-bold ${
-                      selectedComponent.state?.energized ? 'text-emerald-400' : 'text-amber-400'
+                    className={`font-mono font-semibold ${
+                      selectedComponent.state?.energized ? 'text-[#4ade80]' : 'text-[#fbbf24]'
                     }`}
                   >
                     {selectedComponent.state?.energized ? 'ON' : 'OFF'}
@@ -841,7 +828,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Pickup V</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Pickup V</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -855,13 +842,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { pickupVoltage: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-emerald-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Coil R</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Coil R</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -875,21 +862,21 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { coilResistance: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-emerald-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Ω</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Ω</span>
                     </div>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Diode / Zener / LED Ratings */}
+            {/* Diode / Zener Ratings */}
             {(selectedComponent.type === 'diode' || selectedComponent.type === 'zener_diode') && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Forward Voltage Drop (Vf):</span>
-                  <span className="font-mono text-amber-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Forward Drop (Vf)</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.forwardVoltage ?? 0.7} V
                   </span>
                 </div>
@@ -906,13 +893,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onUpdateComponentParams(selectedComponent.id, { forwardVoltage: val });
                       }
                     }}
-                    className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                    className={inputCls}
                   />
-                  <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                 </div>
                 {selectedComponent.type === 'zener_diode' && (
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[#8b909f] text-[11px]">Zener Breakdown (Vz):</span>
+                  <div className="space-y-1">
+                    <span className="text-[#71717a] text-[11px] block">Zener Breakdown (Vz)</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -926,9 +913,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { zenerVoltage: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                 )}
@@ -937,10 +924,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* LED Rating & Color */}
             {selectedComponent.type === 'led' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Max Current Rating:</span>
-                  <span className="font-mono text-emerald-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">LED Specs</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {Math.round((selectedComponent.params.maxCurrent ?? 0.035) * 1000)} mA
                   </span>
                 </div>
@@ -958,9 +945,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { maxCurrent: val / 1000 });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-emerald-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">mA</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">mA</span>
                   </div>
                   <div className="relative">
                     <input
@@ -975,14 +962,14 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { forwardVoltage: val });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-emerald-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Vf</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Vf</span>
                   </div>
                 </div>
 
                 <div className="space-y-1.5 pt-1">
-                  <span className="text-[#8b909f] text-[11px]">LED Color:</span>
+                  <span className="text-[#71717a] text-[11px] block">Emitter Color</span>
                   <div className="flex gap-2.5">
                     {[
                       { id: 'red', bg: '#ef4444', label: 'Red' },
@@ -1000,10 +987,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           })
                         }
                         title={c.label}
-                        className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
+                        className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
                           selectedComponent.params.ledColor === c.id
-                            ? 'scale-110 border-white shadow-md'
-                            : 'border-[#2d313b] hover:scale-105'
+                            ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#18181b]'
+                            : 'opacity-80 hover:opacity-100 hover:scale-105'
                         }`}
                         style={{ backgroundColor: c.bg }}
                       />
@@ -1015,10 +1002,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* BJT Ratings */}
             {(selectedComponent.type === 'npn' || selectedComponent.type === 'pnp') && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Current Gain (hFE / β):</span>
-                  <span className="font-mono text-blue-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Current Gain (β)</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.beta ?? 100}
                   </span>
                 </div>
@@ -1035,9 +1022,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onUpdateComponentParams(selectedComponent.id, { beta: val });
                       }
                     }}
-                    className="w-full bg-[#121317] border border-[#2d313b] focus:border-blue-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                    className={inputCls}
                   />
-                  <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">β</span>
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">β</span>
                 </div>
                 <input
                   type="range"
@@ -1050,17 +1037,17 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       beta: parseInt(e.target.value, 10),
                     })
                   }
-                  className="w-full accent-blue-500 cursor-pointer h-5"
+                  className="w-full h-5"
                 />
               </div>
             )}
 
             {/* MOSFET Ratings */}
             {(selectedComponent.type === 'n_mosfet' || selectedComponent.type === 'p_mosfet') && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Threshold Voltage (Vth):</span>
-                  <span className="font-mono text-cyan-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Threshold (Vth)</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.vth ?? (selectedComponent.type === 'n_mosfet' ? 2.0 : -2.0)} V
                   </span>
                 </div>
@@ -1076,9 +1063,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { vth: val });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Vth</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Vth</span>
                   </div>
                   <div className="relative">
                     <input
@@ -1093,16 +1080,16 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { transconductance: val / 1000 });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className="w-full bg-[#111113] rounded px-2.5 py-1.5 pr-12 text-xs font-mono text-[#fafafa] focus:outline-none"
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">mA/V²</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">mA/V²</span>
                   </div>
                 </div>
 
-                <div className="space-y-1 pt-1">
-                  <div className="flex justify-between text-[11px] text-[#8b909f]">
-                    <span>Rds(on) Saturation:</span>
-                    <span className="font-mono text-[#cfd3dd]">{selectedComponent.params.rdsOn ?? 0.2} Ω</span>
+                <div>
+                  <div className="flex justify-between text-[11px] text-[#71717a] mb-1">
+                    <span>Rds(on) Saturation</span>
+                    <span className="font-mono text-[#d4d4d8]">{selectedComponent.params.rdsOn ?? 0.2} Ω</span>
                   </div>
                   <div className="relative">
                     <input
@@ -1116,9 +1103,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { rdsOn: val });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Ω</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Ω</span>
                   </div>
                 </div>
               </div>
@@ -1126,10 +1113,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* Piezo Buzzer Ratings */}
             {selectedComponent.type === 'buzzer' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Resonance Frequency:</span>
-                  <span className="font-mono text-amber-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Resonance Freq</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.frequency ?? 880} Hz
                   </span>
                 </div>
@@ -1146,20 +1133,19 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onUpdateComponentParams(selectedComponent.id, { frequency: val });
                       }
                     }}
-                    className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                    className={inputCls}
                   />
-                  <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Hz</span>
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Hz</span>
                 </div>
               </div>
             )}
 
-
             {/* PIR Motion Sensor Controls */}
             {selectedComponent.type === 'pir_sensor' && (
-              <div className="space-y-2.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Motion State:</span>
-                  <span className={`font-mono font-bold ${selectedComponent.params.motionDetected ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  <span className="text-[#a1a1aa] font-medium">Motion State</span>
+                  <span className={`font-mono font-semibold ${selectedComponent.params.motionDetected ? 'text-[#4ade80]' : 'text-[#71717a]'}`}>
                     {selectedComponent.params.motionDetected ? 'DETECTED' : 'IDLE'}
                   </span>
                 </div>
@@ -1169,10 +1155,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       motionDetected: !selectedComponent.params.motionDetected,
                     })
                   }
-                  className={`w-full py-2 px-3 rounded-lg font-medium text-xs border transition-colors cursor-pointer ${
+                  className={`w-full py-2 px-3 rounded font-medium text-xs transition-colors cursor-pointer ${
                     selectedComponent.params.motionDetected
-                      ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300'
-                      : 'bg-[#20232a] hover:bg-[#282c35] border-[#2e323e] text-[#cfd3dd]'
+                      ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                      : 'bg-[#222227] hover:bg-[#2c2c33] text-[#e4e4e7]'
                   }`}
                 >
                   {selectedComponent.params.motionDetected ? 'Active (Click to Reset)' : 'Trigger Motion Pulse'}
@@ -1182,11 +1168,11 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* Push Button & Switch State */}
             {selectedComponent.type === 'push_button' && (
-              <div className="space-y-2.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Button State:</span>
-                  <span className={`font-mono font-bold ${selectedComponent.params.pressed ? 'text-emerald-400' : 'text-slate-400'}`}>
-                    {selectedComponent.params.pressed ? 'PRESSED (CLOSED)' : 'RELEASED (OPEN)'}
+                  <span className="text-[#a1a1aa] font-medium">Button State</span>
+                  <span className={`font-mono font-semibold ${selectedComponent.params.pressed ? 'text-[#4ade80]' : 'text-[#71717a]'}`}>
+                    {selectedComponent.params.pressed ? 'PRESSED' : 'RELEASED'}
                   </span>
                 </div>
                 <button
@@ -1195,10 +1181,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       pressed: !selectedComponent.params.pressed,
                     })
                   }
-                  className={`w-full py-2 px-3 rounded-lg font-medium text-xs border transition-colors cursor-pointer ${
+                  className={`w-full py-2 px-3 rounded font-medium text-xs transition-colors cursor-pointer ${
                     selectedComponent.params.pressed
-                      ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300'
-                      : 'bg-[#20232a] hover:bg-[#282c35] border-[#2e323e] text-[#cfd3dd]'
+                      ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                      : 'bg-[#222227] hover:bg-[#2c2c33] text-[#e4e4e7]'
                   }`}
                 >
                   {selectedComponent.params.pressed ? 'Release Button (Open)' : 'Push Button (Close)'}
@@ -1207,10 +1193,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
             )}
 
             {selectedComponent.type === 'switch' && (
-              <div className="space-y-2.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Toggle Switch:</span>
-                  <span className={`font-mono font-bold ${selectedComponent.params.closed ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  <span className="text-[#a1a1aa] font-medium">Toggle Switch</span>
+                  <span className={`font-mono font-semibold ${selectedComponent.params.closed ? 'text-[#4ade80]' : 'text-[#71717a]'}`}>
                     {selectedComponent.params.closed ? 'CLOSED (ON)' : 'OPEN (OFF)'}
                   </span>
                 </div>
@@ -1220,10 +1206,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       closed: !selectedComponent.params.closed,
                     })
                   }
-                  className={`w-full py-2 px-3 rounded-lg font-medium text-xs border transition-colors cursor-pointer ${
+                  className={`w-full py-2 px-3 rounded font-medium text-xs transition-colors cursor-pointer ${
                     selectedComponent.params.closed
-                      ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300'
-                      : 'bg-[#20232a] hover:bg-[#282c35] border-[#2e323e] text-[#cfd3dd]'
+                      ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                      : 'bg-[#222227] hover:bg-[#2c2c33] text-[#e4e4e7]'
                   }`}
                 >
                   {selectedComponent.params.closed ? 'Open Switch' : 'Close Switch'}
@@ -1233,10 +1219,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* Incandescent Bulb Ratings */}
             {selectedComponent.type === 'incandescent_bulb' && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Rated Voltage:</span>
-                  <span className="font-mono text-amber-300 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Rated Voltage</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {(selectedComponent.params.ratedVoltage ?? 5).toFixed(1)} V
                   </span>
                 </div>
@@ -1253,25 +1239,25 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onUpdateComponentParams(selectedComponent.id, { ratedVoltage: val });
                       }
                     }}
-                    className="w-full bg-[#121317] border border-[#2d313b] focus:border-amber-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                    className={inputCls}
                   />
-                  <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                 </div>
               </div>
             )}
 
             {/* DC & AC Motor Parameters */}
             {(selectedComponent.type === 'dc_motor' || selectedComponent.type === 'ac_motor') && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Motor Specs:</span>
-                  <span className="font-mono text-cyan-400 font-bold">
+                  <span className="text-[#a1a1aa] font-medium">Motor Specs</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {selectedComponent.params.ratedVoltage ?? 12}V · {selectedComponent.params.ratedRpm ?? (selectedComponent.type === 'dc_motor' ? 3000 : 1500)} RPM
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Rated V</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Rated V</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -1285,13 +1271,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { ratedVoltage: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Rated RPM</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Rated RPM</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -1305,14 +1291,14 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { ratedRpm: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className="w-full bg-[#111113] rounded px-2.5 py-1.5 pr-11 text-xs font-mono text-[#fafafa] focus:outline-none"
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">RPM</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">RPM</span>
                     </div>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#717684] block mb-0.5">Winding Resistance</span>
+                  <span className="text-[10px] text-[#71717a] block mb-1">Winding Resistance</span>
                   <div className="relative">
                     <input
                       type="number"
@@ -1326,9 +1312,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           onUpdateComponentParams(selectedComponent.id, { windingResistance: val });
                         }
                       }}
-                      className="w-full bg-[#121317] border border-[#2d313b] focus:border-cyan-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                      className={inputCls}
                     />
-                    <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Ω</span>
+                    <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Ω</span>
                   </div>
                 </div>
               </div>
@@ -1336,10 +1322,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* 7-Segment Display Mode & Color */}
             {selectedComponent.type === 'seven_segment' && (
-              <div className="space-y-2.5 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
-                <div className="space-y-1">
-                  <span className="text-[#8b909f] text-[11px]">Common Pin Configuration:</span>
-                  <div className="grid grid-cols-2 gap-1.5">
+              <div className="px-4 py-3.5 space-y-3">
+                <div className="space-y-1.5">
+                  <span className="text-[#a1a1aa] text-[11px] font-medium block">Common Pin Mode</span>
+                  <div className="grid grid-cols-2 gap-1 p-0.5 bg-[#111113] rounded-md">
                     {([
                       { id: 'cathode', label: 'Common Cathode' },
                       { id: 'anode', label: 'Common Anode' },
@@ -1349,10 +1335,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onClick={() =>
                           onUpdateComponentParams(selectedComponent.id, { commonMode: m.id })
                         }
-                        className={`py-1.5 px-2 rounded text-[10px] font-medium border cursor-pointer transition-colors ${
+                        className={`py-1.5 px-2 rounded text-[10px] font-medium cursor-pointer transition-colors ${
                           (selectedComponent.params.commonMode || 'cathode') === m.id
-                            ? 'bg-sky-500/20 text-sky-300 border-sky-500'
-                            : 'bg-[#15171b] text-[#8b909f] border-[#252830]'
+                            ? 'bg-[#fafafa] text-[#111113] font-semibold'
+                            : 'text-[#a1a1aa] hover:text-white'
                         }`}
                       >
                         {m.label}
@@ -1362,7 +1348,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[#8b909f] text-[11px]">Segment Color:</span>
+                  <span className="text-[#71717a] text-[11px] block">Segment Color</span>
                   <div className="flex gap-2.5">
                     {[
                       { id: 'red', bg: '#ef4444', label: 'Red' },
@@ -1379,10 +1365,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           })
                         }
                         title={c.label}
-                        className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
+                        className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
                           (selectedComponent.params.ledColor || 'red') === c.id
-                            ? 'scale-110 border-white shadow-md'
-                            : 'border-[#2d313b] hover:scale-105'
+                            ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#18181b]'
+                            : 'opacity-80 hover:opacity-100 hover:scale-105'
                         }`}
                         style={{ backgroundColor: c.bg }}
                       />
@@ -1394,10 +1380,27 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* ADC & DAC Parameters */}
             {(selectedComponent.type === 'adc' || selectedComponent.type === 'dac') && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Reference Voltage (Vref):</span>
-                  <span className="font-mono text-sky-400 font-bold">
+              <div className="px-4 py-3.5 space-y-2.5">
+                <div>
+                  <span className="text-[11px] text-[#a1a1aa] font-medium block mb-1.5">Resolution</span>
+                  <select
+                    value={selectedComponent.params.resolution ?? 4}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10) as 4 | 8 | 10 | 12;
+                      onUpdateComponentParams(selectedComponent.id, { resolution: val });
+                    }}
+                    className="w-full bg-[#111113] rounded px-2.5 py-1.5 text-xs font-mono text-[#fafafa] focus:outline-none cursor-pointer"
+                  >
+                    <option value={4}>4-Bit (0 - 15)</option>
+                    <option value={8}>8-Bit (0 - 255)</option>
+                    <option value={10}>10-Bit (0 - 1023)</option>
+                    <option value={12}>12-Bit (0 - 4095)</option>
+                  </select>
+                </div>
+
+                <div className="flex justify-between items-center text-[11px] pt-1">
+                  <span className="text-[#71717a]">Reference Voltage (Vref)</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
                     {(selectedComponent.params.vref ?? 5.0).toFixed(1)} V
                   </span>
                 </div>
@@ -1414,13 +1417,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onUpdateComponentParams(selectedComponent.id, { vref: val });
                       }
                     }}
-                    className="w-full bg-[#121317] border border-[#2d313b] focus:border-sky-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                    className="w-full bg-[#111113] rounded px-2.5 py-1.5 pr-11 text-xs font-mono text-[#fafafa] focus:outline-none"
                   />
-                  <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">Vref</span>
+                  <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">Vref</span>
                 </div>
                 {selectedComponent.type === 'adc' ? (
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Logic High Voltage (Vcc)</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Logic High (Vcc)</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -1434,14 +1437,14 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { vcc: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-sky-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Input Logic Threshold (Vth)</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Input Threshold (Vth)</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -1455,9 +1458,9 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { vth: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-sky-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                 )}
@@ -1466,33 +1469,33 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* 555 Timer Pinout Reference */}
             {selectedComponent.type === 'timer_555' && (
-              <div className="space-y-1.5 p-2 rounded-lg bg-[#181a20] border border-[#252831] text-[10px]">
-                <span className="text-[#8b909f] font-semibold block">555 Timer Pinout</span>
-                <div className="grid grid-cols-2 gap-1 font-mono text-[#94a3b8]">
-                  <span>RST: Reset (Active Low)</span>
-                  <span>VCC: Supply (+5..15V)</span>
-                  <span>TRG: Trigger (&lt; 1/3 Vcc)</span>
-                  <span>DIS: Discharge (Open Col)</span>
-                  <span>THR: Threshold (&gt; 2/3 Vcc)</span>
-                  <span>OUT: Output Driver</span>
-                  <span>GND: Ground (0V)</span>
-                  <span>CTL: Control (2/3 Vcc)</span>
+              <div className="px-4 py-3.5 space-y-2 text-[11px]">
+                <span className="text-[#a1a1aa] font-medium block">555 Timer Pinout</span>
+                <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px] text-[#a1a1aa]">
+                  <span>RST: Reset (Low)</span>
+                  <span>VCC: +5..15V</span>
+                  <span>TRG: &lt; 1/3 Vcc</span>
+                  <span>DIS: Open Col</span>
+                  <span>THR: &gt; 2/3 Vcc</span>
+                  <span>OUT: Driver</span>
+                  <span>GND: 0V</span>
+                  <span>CTL: 2/3 Vcc</span>
                 </div>
               </div>
             )}
 
             {/* Logic Gate Parameters */}
             {selectedComponent.type.startsWith('gate_') && (
-              <div className="space-y-2 p-2 rounded-lg bg-[#181a20] border border-[#252831]">
+              <div className="px-4 py-3.5 space-y-2.5">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-[#8b909f]">Logic Levels:</span>
-                  <span className="font-mono text-emerald-400 font-bold">
-                    High {(selectedComponent.params.vcc ?? 5.0).toFixed(1)}V · Vth {(selectedComponent.params.vth ?? 2.5).toFixed(1)}V
+                  <span className="text-[#a1a1aa] font-medium">Logic Levels</span>
+                  <span className="font-mono text-[#fafafa] font-semibold tabular-nums">
+                    {(selectedComponent.params.vcc ?? 5.0).toFixed(1)}V · Vth {(selectedComponent.params.vth ?? 2.5).toFixed(1)}V
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">High V (Vcc)</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">High V (Vcc)</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -1506,13 +1509,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { vcc: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-emerald-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                   <div>
-                    <span className="text-[10px] text-[#717684] block mb-0.5">Threshold Vth</span>
+                    <span className="text-[10px] text-[#71717a] block mb-1">Threshold Vth</span>
                     <div className="relative">
                       <input
                         type="number"
@@ -1526,40 +1529,65 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             onUpdateComponentParams(selectedComponent.id, { vth: val });
                           }
                         }}
-                        className="w-full bg-[#121317] border border-[#2d313b] focus:border-emerald-500 rounded px-2 py-1 text-xs font-mono text-[#f0f2f6] outline-none"
+                        className={inputCls}
                       />
-                      <span className="absolute right-2 top-1 text-[10px] text-[#717684] font-mono">V</span>
+                      <span className="absolute right-2.5 top-1.5 text-[10px] text-[#71717a] font-mono">V</span>
                     </div>
                   </div>
                 </div>
               </div>
             )}
-
-          </div>
+          </>
         )}
       </div>
     </div>
-  );
+  ) : null;
 
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-72 border-l border-[#252831] bg-[#15171b] flex-col select-none shrink-0">
-        {bodyContent}
-      </aside>
+      <AnimatePresence>
+        {isVisible && (
+          <motion.aside
+            key="desktop-inspector"
+            initial={{ opacity: 0, x: 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 18 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="hidden md:flex w-72 border-l border-[#27272a] bg-[#18181b] flex-col select-none shrink-0"
+          >
+            {bodyContent}
+          </motion.aside>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Bottom Sheet Modal (Only opened on explicit request) */}
-      {isMobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
-          <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs animate-in fade-in"
-            onClick={onClose}
-          />
-          <div className="relative w-full max-h-[80vh] bg-[#15171b] border-t border-[#2d313b] rounded-t-2xl shadow-2xl z-10 animate-in slide-in-from-bottom duration-200 flex flex-col overflow-hidden pb-safe">
-            {bodyContent}
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {isVisible && isMobileOpen && (
+          <motion.div
+            key="mobile-inspector-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 md:hidden flex flex-col justify-end"
+          >
+            <div
+              className="fixed inset-0 bg-black/75"
+              onClick={onClose}
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+              className="relative w-full max-h-[82vh] bg-[#18181b] border-t border-[#27272a] rounded-t-2xl shadow-2xl z-10 flex flex-col overflow-hidden pb-safe"
+            >
+              {bodyContent}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };

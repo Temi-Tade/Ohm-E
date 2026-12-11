@@ -1277,51 +1277,153 @@ export const SchematicSymbol: React.FC<SymbolProps> = ({
     }
 
     case 'adc': {
+      const dataPins = component.pins.filter((p) => p.name.startsWith('D'));
+      const res = params.resolution ?? (dataPins.length === 8 || dataPins.length === 10 || dataPins.length === 12 ? dataPins.length : 4);
+      const topBitY = -(res / 2) * 20;
+      const botBitY = topBitY + (res - 1) * 20;
+      const boxTop = Math.min(-48, topBitY - 8);
+      const boxBottom = Math.max(32, botBitY + 12);
       const code = state?.digitalValue ?? 0;
-      const bin = code.toString(2).padStart(4, '0');
+      const readout =
+        res <= 4
+          ? code.toString(2).padStart(4, '0')
+          : `0x${code.toString(16).toUpperCase().padStart(Math.ceil(res / 4), '0')}`;
       return (
         <g className="select-none">
           <line x1="-40" y1="-20" x2="-28" y2="-20" stroke={strokeColor} strokeWidth={strokeWidth} />
           <line x1="-40" y1="20" x2="-28" y2="20" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="28" y1="-40" x2="40" y2="-40" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="28" y1="-20" x2="40" y2="-20" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="28" y1="0" x2="40" y2="0" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="28" y1="20" x2="40" y2="20" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <rect x="-28" y="-48" width="56" height="80" rx="4" fill="#0f172a" stroke={strokeColor} strokeWidth={strokeWidth} />
+          {Array.from({ length: res }, (_, i) => {
+            const bit = res - 1 - i;
+            const py = topBitY + i * 20;
+            return (
+              <line
+                key={`adc_d_${bit}`}
+                x1="28"
+                y1={py}
+                x2="40"
+                y2={py}
+                stroke={strokeColor}
+                strokeWidth={strokeWidth}
+              />
+            );
+          })}
+          <rect
+            x="-28"
+            y={boxTop}
+            width="56"
+            height={boxBottom - boxTop}
+            rx="4"
+            fill="#0f172a"
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+          />
           <UprightText x={-24} y={-17} rot={rot} className="fill-sky-400 text-[7.5px] font-mono font-bold">IN</UprightText>
           <UprightText x={-24} y={23} rot={rot} className="fill-rose-400 text-[7px] font-mono">GND</UprightText>
-          <UprightText x={24} y={-37} rot={rot} textAnchor="end" className="fill-emerald-400 text-[7px] font-mono">D3</UprightText>
-          <UprightText x={24} y={-17} rot={rot} textAnchor="end" className="fill-emerald-400 text-[7px] font-mono">D2</UprightText>
-          <UprightText x={24} y={3} rot={rot} textAnchor="end" className="fill-emerald-400 text-[7px] font-mono">D1</UprightText>
-          <UprightText x={24} y={23} rot={rot} textAnchor="end" className="fill-emerald-400 text-[7px] font-mono">D0</UprightText>
-          <UprightText x={-1} y={-5} rot={rot} textAnchor="middle" className="fill-slate-200 text-[9px] font-mono font-bold">ADC</UprightText>
-          <UprightText x={-1} y={7} rot={rot} textAnchor="middle" className="fill-cyan-300 text-[8px] font-mono font-bold">{bin}</UprightText>
+          {Array.from({ length: res }, (_, i) => {
+            const bit = res - 1 - i;
+            const py = topBitY + i * 20;
+            return (
+              <UprightText
+                key={`adc_lbl_${bit}`}
+                x={24}
+                y={py + 3}
+                rot={rot}
+                textAnchor="end"
+                className="fill-emerald-400 text-[7px] font-mono"
+              >
+                D{bit}
+              </UprightText>
+            );
+          })}
+          <UprightText x={-2} y={-10} rot={rot} textAnchor="middle" className="fill-slate-200 text-[9px] font-mono font-bold">
+            ADC
+          </UprightText>
+          <UprightText x={-2} y={0} rot={rot} textAnchor="middle" className="fill-slate-400 text-[6.5px] font-mono">
+            {res}-BIT
+          </UprightText>
+          <UprightText x={-2} y={11} rot={rot} textAnchor="middle" className="fill-cyan-300 text-[7.5px] font-mono font-bold">
+            {readout}
+          </UprightText>
         </g>
       );
     }
 
     case 'dac': {
+      const dataPins = component.pins.filter((p) => p.name.startsWith('D'));
+      const res = params.resolution ?? (dataPins.length === 8 || dataPins.length === 10 || dataPins.length === 12 ? dataPins.length : 4);
+      const topBitY = -(res / 2) * 20;
+      const botBitY = topBitY + (res - 1) * 20;
+      const boxTop = Math.min(-48, topBitY - 8);
+      const boxBottom = Math.max(32, botBitY + 12);
+      const gndPinY = botBitY + 20;
       const code = state?.digitalValue ?? 0;
       const vOut = state?.voltageDrop ?? 0;
-      const bin = code.toString(2).padStart(4, '0');
+      const readout =
+        res <= 4
+          ? code.toString(2).padStart(4, '0')
+          : `0x${code.toString(16).toUpperCase().padStart(Math.ceil(res / 4), '0')}`;
       return (
         <g className="select-none">
-          <line x1="-40" y1="-40" x2="-28" y2="-40" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="-40" y1="-20" x2="-28" y2="-20" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="-40" y1="0" x2="-28" y2="0" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="-40" y1="20" x2="-28" y2="20" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <line x1="0" y1="32" x2="0" y2="40" stroke={strokeColor} strokeWidth={strokeWidth} />
+          {Array.from({ length: res }, (_, i) => {
+            const bit = res - 1 - i;
+            const py = topBitY + i * 20;
+            return (
+              <line
+                key={`dac_d_${bit}`}
+                x1="-40"
+                y1={py}
+                x2="-28"
+                y2={py}
+                stroke={strokeColor}
+                strokeWidth={strokeWidth}
+              />
+            );
+          })}
+          <line x1="0" y1={boxBottom} x2="0" y2={gndPinY} stroke={strokeColor} strokeWidth={strokeWidth} />
           <line x1="28" y1="0" x2="40" y2="0" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <rect x="-28" y="-48" width="56" height="80" rx="4" fill="#0f172a" stroke={strokeColor} strokeWidth={strokeWidth} />
-          <UprightText x={-24} y={-37} rot={rot} className="fill-emerald-400 text-[7px] font-mono">D3</UprightText>
-          <UprightText x={-24} y={-17} rot={rot} className="fill-emerald-400 text-[7px] font-mono">D2</UprightText>
-          <UprightText x={-24} y={3} rot={rot} className="fill-emerald-400 text-[7px] font-mono">D1</UprightText>
-          <UprightText x={-24} y={23} rot={rot} className="fill-emerald-400 text-[7px] font-mono">D0</UprightText>
-          <UprightText x={0} y={28} rot={rot} textAnchor="middle" className="fill-rose-400 text-[6.5px] font-mono">GND</UprightText>
-          <UprightText x={24} y={3} rot={rot} textAnchor="end" className="fill-sky-400 text-[7.5px] font-mono font-bold">OUT</UprightText>
-          <UprightText x={2} y={-12} rot={rot} textAnchor="middle" className="fill-slate-200 text-[9px] font-mono font-bold">DAC</UprightText>
-          <UprightText x={2} y={0} rot={rot} textAnchor="middle" className="fill-emerald-300 text-[7.5px] font-mono">{bin}</UprightText>
-          <UprightText x={2} y={11} rot={rot} textAnchor="middle" className="fill-sky-300 text-[7.5px] font-mono font-bold">{vOut.toFixed(2)}V</UprightText>
+          <rect
+            x="-28"
+            y={boxTop}
+            width="56"
+            height={boxBottom - boxTop}
+            rx="4"
+            fill="#0f172a"
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+          />
+          {Array.from({ length: res }, (_, i) => {
+            const bit = res - 1 - i;
+            const py = topBitY + i * 20;
+            return (
+              <UprightText
+                key={`dac_lbl_${bit}`}
+                x={-24}
+                y={py + 3}
+                rot={rot}
+                className="fill-emerald-400 text-[7px] font-mono"
+              >
+                D{bit}
+              </UprightText>
+            );
+          })}
+          <UprightText x={0} y={boxBottom - 4} rot={rot} textAnchor="middle" className="fill-rose-400 text-[6.5px] font-mono">
+            GND
+          </UprightText>
+          <UprightText x={24} y={3} rot={rot} textAnchor="end" className="fill-sky-400 text-[7.5px] font-mono font-bold">
+            OUT
+          </UprightText>
+          <UprightText x={2} y={-14} rot={rot} textAnchor="middle" className="fill-slate-200 text-[9px] font-mono font-bold">
+            DAC
+          </UprightText>
+          <UprightText x={2} y={-5} rot={rot} textAnchor="middle" className="fill-slate-400 text-[6.5px] font-mono">
+            {res}-BIT
+          </UprightText>
+          <UprightText x={2} y={5} rot={rot} textAnchor="middle" className="fill-emerald-300 text-[7.5px] font-mono">
+            {readout}
+          </UprightText>
+          <UprightText x={2} y={15} rot={rot} textAnchor="middle" className="fill-sky-300 text-[7.5px] font-mono font-bold">
+            {vOut.toFixed(2)}V
+          </UprightText>
         </g>
       );
     }

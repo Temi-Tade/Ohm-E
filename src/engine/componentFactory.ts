@@ -28,6 +28,63 @@ export function getPinAbsolutePos(component: CircuitComponent, pin: Pin): { x: n
   };
 }
 
+export type AdcDacResolution = 4 | 8 | 10 | 12;
+
+export function normalizeAdcDacResolution(val?: number): AdcDacResolution {
+  if (val === 8 || val === 10 || val === 12) return val;
+  return 4;
+}
+
+export function buildAdcDacPins(
+  type: 'adc' | 'dac',
+  compId: string,
+  resolution: AdcDacResolution,
+  existingPins?: Pin[]
+): Pin[] {
+  const reuseId = (name: string, fallbackId: string) =>
+    existingPins?.find((p) => p.name === name)?.id ?? fallbackId;
+
+  const topY = -(resolution / 2) * 20;
+  const botY = topY + (resolution - 1) * 20;
+
+  if (type === 'adc') {
+    const pins: Pin[] = [
+      { id: reuseId('IN', `${compId}_in`), name: 'IN', label: 'IN', x: -40, y: -20 },
+      { id: reuseId('GND', `${compId}_gnd`), name: 'GND', label: 'GND', x: -40, y: 20 },
+    ];
+    for (let i = 0; i < resolution; i++) {
+      const bit = resolution - 1 - i;
+      const pinName = `D${bit}`;
+      pins.push({
+        id: reuseId(pinName, `${compId}_d${bit}`),
+        name: pinName,
+        label: pinName,
+        x: 40,
+        y: topY + i * 20,
+      });
+    }
+    return pins;
+  }
+
+  const pins: Pin[] = [];
+  for (let i = 0; i < resolution; i++) {
+    const bit = resolution - 1 - i;
+    const pinName = `D${bit}`;
+    pins.push({
+      id: reuseId(pinName, `${compId}_d${bit}`),
+      name: pinName,
+      label: pinName,
+      x: -40,
+      y: topY + i * 20,
+    });
+  }
+  pins.push(
+    { id: reuseId('GND', `${compId}_gnd`), name: 'GND', label: 'GND', x: 0, y: botY + 20 },
+    { id: reuseId('OUT', `${compId}_out`), name: 'OUT', label: 'OUT', x: 40, y: 0 }
+  );
+  return pins;
+}
+
 export function createComponent(
   type: ComponentType,
   x: number,
@@ -701,51 +758,43 @@ export function createComponent(
         },
       };
 
-    case 'adc':
+    case 'adc': {
+      const res = normalizeAdcDacResolution(customParams?.resolution);
       return {
         id,
         type,
-        name: '4-Bit ADC',
+        name: `${res}-Bit ADC`,
         x,
         y,
         rotation: 0,
-        pins: [
-          { id: `${id}_in`, name: 'IN', label: 'IN', x: -40, y: -20 },
-          { id: `${id}_gnd`, name: 'GND', label: 'GND', x: -40, y: 20 },
-          { id: `${id}_d3`, name: 'D3', label: 'D3', x: 40, y: -40 },
-          { id: `${id}_d2`, name: 'D2', label: 'D2', x: 40, y: -20 },
-          { id: `${id}_d1`, name: 'D1', label: 'D1', x: 40, y: 0 },
-          { id: `${id}_d0`, name: 'D0', label: 'D0', x: 40, y: 20 },
-        ],
+        pins: buildAdcDacPins('adc', id, res),
         params: {
           vref: 5.0,
           vcc: 5.0,
+          resolution: res,
           ...customParams,
         },
       };
+    }
 
-    case 'dac':
+    case 'dac': {
+      const res = normalizeAdcDacResolution(customParams?.resolution);
       return {
         id,
         type,
-        name: '4-Bit DAC',
+        name: `${res}-Bit DAC`,
         x,
         y,
         rotation: 0,
-        pins: [
-          { id: `${id}_d3`, name: 'D3', label: 'D3', x: -40, y: -40 },
-          { id: `${id}_d2`, name: 'D2', label: 'D2', x: -40, y: -20 },
-          { id: `${id}_d1`, name: 'D1', label: 'D1', x: -40, y: 0 },
-          { id: `${id}_d0`, name: 'D0', label: 'D0', x: -40, y: 20 },
-          { id: `${id}_gnd`, name: 'GND', label: 'GND', x: 0, y: 40 },
-          { id: `${id}_out`, name: 'OUT', label: 'OUT', x: 40, y: 0 },
-        ],
+        pins: buildAdcDacPins('dac', id, res),
         params: {
           vref: 5.0,
           vth: 2.5,
+          resolution: res,
           ...customParams,
         },
       };
+    }
 
     case 'seven_segment':
       return {

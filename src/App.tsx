@@ -4,10 +4,16 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { CircuitComponent, Wire, ScopeSample, ScopeProbe, ComponentType } from './types/circuit';
 import { CircuitSimulator, SimulationResult } from './engine/circuitSolver';
 import { getPresetCircuits, CircuitPreset } from './engine/presetCircuits';
-import { createComponent, generateId } from './engine/componentFactory';
+import {
+  createComponent,
+  generateId,
+  buildAdcDacPins,
+  normalizeAdcDacResolution,
+} from './engine/componentFactory';
 import { audioEngine } from './engine/audioEngine';
 import { CircuitCanvas } from './components/CircuitCanvas';
 import { ComponentPalette } from './components/ComponentPalette';
@@ -17,8 +23,13 @@ import { RotateCw, Copy, Trash2, X, Sliders, Activity } from 'lucide-react';
 import { Toolbar } from './components/Toolbar';
 import { HelpModal } from './components/HelpModal';
 import { ExportModal } from './components/ExportModal';
+import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { ToastContainer, ToastMessage, ToastVariant } from './components/ToastContainer';
 import { evaluateTopologyFaults, evaluateRuntimeFaults } from './engine/faultDetection';
+import {
+  CURRENT_APP_VERSION,
+  RELEASE_NOTES_STORAGE_KEY,
+} from './data/releaseNotes';
 
 const CHANNEL_COLORS = ['#f97316', '#06b6d4', '#10b981']; // Ch0 Orange, Ch1 Cyan, Ch2 Emerald Green
 const WORKSPACE_STORAGE_KEY = 'ohm_e_workspace_v1';
@@ -239,9 +250,28 @@ export default function App() {
   const [isMobilePaletteOpen, setIsMobilePaletteOpen] = useState<boolean>(false);
   const [isMobileInspectorOpen, setIsMobileInspectorOpen] = useState<boolean>(false);
 
-  // Help & Export modals
+  // Help, Export & Release Notes modals
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
+  const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(RELEASE_NOTES_STORAGE_KEY) !== CURRENT_APP_VERSION;
+    } catch {
+      return false;
+    }
+  });
+  const [hasUnseenReleaseNotes, setHasUnseenReleaseNotes] = useState<boolean>(isReleaseNotesOpen);
+
+  const handleCloseReleaseNotes = useCallback(() => {
+    setIsReleaseNotesOpen(false);
+    setHasUnseenReleaseNotes(false);
+    try {
+      window.localStorage.setItem(RELEASE_NOTES_STORAGE_KEY, CURRENT_APP_VERSION);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   // Hidden file input for JSON import
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -483,7 +513,7 @@ export default function App() {
         return;
       }
       if (e.code === 'Space' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (!isHelpOpen && !isExportOpen) {
+        if (!isHelpOpen && !isExportOpen && !isReleaseNotesOpen) {
           e.preventDefault();
           setIsRunning((prev) => !prev);
         }
@@ -502,7 +532,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo, handleRedo, isHelpOpen, isExportOpen]);
+  }, [handleUndo, handleRedo, isHelpOpen, isExportOpen, isReleaseNotesOpen]);
 
   // Main Simulation Loop
   useEffect(() => {
@@ -766,11 +796,55 @@ export default function App() {
     params: Partial<CircuitComponent['params']>
   ) => {
     recordSnapshot();
-    setComponents((prev) =>
-      prev.map((c) =>
-        c.id === id ? { ...c, params: { ...c.params, ...params } } : c
-      )
-    );
+    let pinsChanged = false;
+
+    const nextComponents = componentsRef.current.map((c) => {
+      if (c.id !== id) return c;
+
+      if ((c.type === 'adc' || c.type === 'dac') && params.resolution !== undefined) {
+        const nextRes = normalizeAdcDacResolution(params.resolution);
+        const nextPins = buildAdcDacPins(c.type, c.id, nextRes, c.pins);
+        pinsChanged = nextPins.length !== c.pins.length;
+        return {
+          ...c,
+          name: `${nextRes}-Bit ${c.type === 'adc' ? 'ADC' : 'DAC'}`,
+          pins: nextPins,
+          params: { ...c.params, ...params, resolution: nextRes },
+          state: undefined,
+        };
+      }
+
+      return { ...c, params: { ...c.params, ...params } };
+    });
+
+    setComponents(nextComponents);
+
+    if (pinsChanged) {
+      const validPinIds = new Set<string>();
+      for (const comp of nextComponents) {
+        for (const p of comp.pins) {
+          validPinIds.add(p.id);
+        }
+      }
+      const removedWireIds = new Set(
+        wiresRef.current
+          .filter((w) => !validPinIds.has(w.fromPinId) || !validPinIds.has(w.toPinId))
+          .map((w) => w.id)
+      );
+      if (removedWireIds.size > 0) {
+        setWires((prev) => prev.filter((w) => !removedWireIds.has(w.id)));
+        setProbes((prev) =>
+          prev
+            .filter((p) => !removedWireIds.has(p.targetId))
+            .map((p, idx) => ({
+              ...p,
+              channelIndex: idx,
+              color: CHANNEL_COLORS[idx] || '#f97316',
+            }))
+        );
+      }
+      simulatorRef.current.reset();
+    }
   };
 
   const handleToggleSwitch = (comp: CircuitComponent) => {
@@ -876,7 +950,7 @@ export default function App() {
       } else {
         const w = wiresRef.current.find((wire) => wire.id === id);
         if (!w) return;
-        name = `Wire (${id.slice(-4)})`;
+        name = 'Wire Node';
       }
 
       const prevProbes = probesRef.current;
@@ -1090,7 +1164,8 @@ export default function App() {
   const selectedWire = wires.find((w) => w.id === selectedWireId) || null;
 
   return (
-    <div className="fixed inset-0 flex flex-col w-full overflow-hidden bg-[#101114] text-[#eceff4] font-sans">
+    <MotionConfig reducedMotion="user">
+    <div className="fixed inset-0 flex flex-col w-full overflow-hidden bg-[#111113] text-[#f4f4f5] font-sans">
       {/* Top Application Toolbar */}
       <Toolbar
         isRunning={isRunning}
@@ -1132,6 +1207,8 @@ export default function App() {
         onExportJson={() => setIsExportOpen(true)}
         onImportJson={handleImportJson}
         onOpenHelp={() => setIsHelpOpen(true)}
+        onOpenReleaseNotes={() => setIsReleaseNotesOpen(true)}
+        hasUnseenReleaseNotes={hasUnseenReleaseNotes}
         isScopeOpen={isScopeOpen}
         onToggleScope={() => setIsScopeOpen(!isScopeOpen)}
       />
@@ -1191,137 +1268,153 @@ export default function App() {
             />
 
             {/* Floating Action Toolbar for Selected Component */}
-            {selectedComp && (
-              <div
-                className={`absolute ${
-                  isScopeOpen
-                    ? 'bottom-3'
-                    : 'bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] sm:bottom-6'
-                } left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 bg-[#15171c]/95 backdrop-blur-md border border-[#2b2f3a] p-1 px-1.5 rounded-xl shadow-2xl text-xs text-[#e4e7ee] max-w-[95vw]`}
-              >
-                {/* Scope Graph Button */}
-                <button
-                  onClick={() => handleToggleScopeForTarget(selectedComp, null)}
-                  className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+            <AnimatePresence>
+              {selectedComp && (
+                <motion.div
+                  key="comp-floating-bar"
+                  initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.96 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className={`absolute ${
                     isScopeOpen
-                      ? 'bg-[#1a2536] border-[#38bdf8] text-[#38bdf8]'
-                      : 'bg-[#1a2332] hover:bg-[#223045] active:bg-[#151c27] border-[#2b4162] text-[#38bdf8]'
-                  }`}
-                  title="View on Multi-Channel Oscilloscope"
-                  aria-label="Oscilloscope waveform"
+                      ? 'bottom-3'
+                      : 'bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] sm:bottom-6'
+                  } inset-x-0 z-40 flex justify-center pointer-events-none px-2`}
                 >
-                  <Activity className="w-4 h-4 text-[#38bdf8]" />
-                </button>
+                  <div className="pointer-events-auto flex items-center gap-0.5 bg-[#1c1c21] ring-1 ring-white/[0.08] p-1 rounded-lg shadow-[0_16px_40px_rgba(0,0,0,0.75)] text-xs text-[#f4f4f5] max-w-[95vw]">
+                  {/* Scope Graph Button */}
+                  <button
+                    onClick={() => handleToggleScopeForTarget(selectedComp, null)}
+                    className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded flex items-center justify-center active:scale-[0.94] cursor-pointer transition-all ${
+                      isScopeOpen
+                        ? 'bg-[#fafafa] text-[#111113]'
+                        : 'text-[#f97316] hover:bg-white/[0.08]'
+                    }`}
+                    title="View on Multi-Channel Oscilloscope"
+                    aria-label="Oscilloscope waveform"
+                  >
+                    <Activity className="w-4 h-4" />
+                  </button>
 
-                {/* Rotate Button */}
-                <button
-                  onClick={() => handleRotateComponent(selectedComp.id)}
-                  className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#20232a] hover:bg-[#292d36] active:bg-[#181a20] border border-[#2d313c] text-[#e4e7ee] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Rotate Component (R)"
-                  aria-label="Rotate Component"
-                >
-                  <RotateCw className="w-4 h-4" />
-                </button>
+                  {/* Rotate Button */}
+                  <button
+                    onClick={() => handleRotateComponent(selectedComp.id)}
+                    className="w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#e4e4e7] hover:bg-white/[0.08] hover:text-white active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Rotate Component (R)"
+                    aria-label="Rotate Component"
+                  >
+                    <RotateCw className="w-4 h-4" />
+                  </button>
 
-                {/* Edit / Inspect Parameters Button (Mobile only since Desktop sidebar is always visible) */}
-                <button
-                  onClick={() => setIsMobileInspectorOpen(true)}
-                  className="md:hidden w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#20232a] hover:bg-[#292d36] active:bg-[#181a20] border border-[#2d313c] text-[#e4e7ee] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Edit Component Parameters"
-                  aria-label="Edit Parameters"
-                >
-                  <Sliders className="w-4 h-4" />
-                </button>
+                  {/* Edit / Inspect Parameters Button (Mobile only since Desktop sidebar is always visible) */}
+                  <button
+                    onClick={() => setIsMobileInspectorOpen(true)}
+                    className="md:hidden w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#e4e4e7] hover:bg-white/[0.08] hover:text-white active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Edit Component Parameters"
+                    aria-label="Edit Parameters"
+                  >
+                    <Sliders className="w-4 h-4" />
+                  </button>
 
-                {/* Duplicate Button */}
-                <button
-                  onClick={() => handleDuplicateComponent(selectedComp)}
-                  className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#20232a] hover:bg-[#292d36] active:bg-[#181a20] border border-[#2d313c] text-[#e4e7ee] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Duplicate Component"
-                  aria-label="Duplicate Component"
-                >
-                  <Copy className="w-4 h-4" />
-                </button>
+                  {/* Duplicate Button */}
+                  <button
+                    onClick={() => handleDuplicateComponent(selectedComp)}
+                    className="w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#e4e4e7] hover:bg-white/[0.08] hover:text-white active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Duplicate Component"
+                    aria-label="Duplicate Component"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
 
-                {/* Delete Button */}
-                <button
-                  onClick={handleDeleteSelected}
-                  className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#2a1b1f] hover:bg-[#382025] active:bg-[#221517] text-[#f87171] border border-[#4a242a] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Delete Component (Del)"
-                  aria-label="Delete Component"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                  {/* Delete Button */}
+                  <button
+                    onClick={handleDeleteSelected}
+                    className="w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#f87171] hover:bg-[#f87171]/15 active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Delete Component (Del)"
+                    aria-label="Delete Component"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
 
-                <div className="h-4 w-px bg-[#2d313c] mx-0.5" />
+                  <div className="h-4 w-px bg-[#27272a] mx-0.5" />
 
-                {/* Deselect Button */}
-                <button
-                  onClick={() => {
-                    setSelectedComponentId(null);
-                    setIsMobileInspectorOpen(false);
-                  }}
-                  className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#20232a] hover:bg-[#292d36] text-[#9ca3af] hover:text-white border border-[#2d313c] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Deselect (Esc)"
-                  aria-label="Deselect"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+                  {/* Deselect Button */}
+                  <button
+                    onClick={() => {
+                      setSelectedComponentId(null);
+                      setIsMobileInspectorOpen(false);
+                    }}
+                    className="w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#71717a] hover:text-white hover:bg-white/[0.08] active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Deselect (Esc)"
+                    aria-label="Deselect"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                  </div>
+                </motion.div>
+              )}
 
-            {/* Floating Action Toolbar for Selected Wire */}
-            {selectedWire && !selectedComp && (
-              <div
-                className={`absolute ${
-                  isScopeOpen
-                    ? 'bottom-3'
-                    : 'bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] sm:bottom-6'
-                } left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 bg-[#15171c]/95 backdrop-blur-md border border-[#2b2f3a] p-1 px-1.5 rounded-xl shadow-2xl text-xs text-[#e4e7ee] max-w-[95vw]`}
-              >
-                <button
-                  onClick={() => handleToggleScopeForTarget(null, selectedWire)}
-                  className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+              {/* Floating Action Toolbar for Selected Wire */}
+              {selectedWire && !selectedComp && (
+                <motion.div
+                  key="wire-floating-bar"
+                  initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.96 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className={`absolute ${
                     isScopeOpen
-                      ? 'bg-[#1a2536] border-[#38bdf8] text-[#38bdf8]'
-                      : 'bg-[#1a2332] text-[#38bdf8] hover:bg-[#223045] border-[#2b4162]'
-                  }`}
-                  title="View Wire Voltage on Oscilloscope"
-                  aria-label="Oscilloscope waveform"
+                      ? 'bottom-3'
+                      : 'bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] sm:bottom-6'
+                  } inset-x-0 z-40 flex justify-center pointer-events-none px-2`}
                 >
-                  <Activity className="w-4 h-4 text-[#38bdf8]" />
-                </button>
-                <button
-                  onClick={() => setIsMobileInspectorOpen(true)}
-                  className="md:hidden w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#20232a] text-[#e4e7ee] hover:bg-[#292d36] border border-[#2d313c] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Wire Info"
-                  aria-label="Wire Info"
-                >
-                  <Sliders className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={handleDeleteSelected}
-                  className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#2a1b1f] text-[#f87171] hover:bg-[#382025] border border-[#4a242a] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Delete Wire (Del)"
-                  aria-label="Delete Wire"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => {
-                    setSelectedWireId(null);
-                    setIsMobileInspectorOpen(false);
-                  }}
-                  className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-[#20232a] hover:bg-[#292d36] text-[#9ca3af] hover:text-white border border-[#2d313c] flex items-center justify-center cursor-pointer transition-colors"
-                  title="Deselect (Esc)"
-                  aria-label="Deselect"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+                  <div className="pointer-events-auto flex items-center gap-0.5 bg-[#1c1c21] ring-1 ring-white/[0.08] p-1 rounded-lg shadow-[0_16px_40px_rgba(0,0,0,0.75)] text-xs text-[#f4f4f5] max-w-[95vw]">
+                  <button
+                    onClick={() => handleToggleScopeForTarget(null, selectedWire)}
+                    className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded flex items-center justify-center active:scale-[0.94] cursor-pointer transition-all ${
+                      isScopeOpen
+                        ? 'bg-[#fafafa] text-[#111113]'
+                        : 'text-[#f97316] hover:bg-white/[0.08]'
+                    }`}
+                    title="View Wire Voltage on Oscilloscope"
+                    aria-label="Oscilloscope waveform"
+                  >
+                    <Activity className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setIsMobileInspectorOpen(true)}
+                    className="md:hidden w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#e4e4e7] hover:bg-white/[0.08] hover:text-white active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Wire Info"
+                    aria-label="Wire Info"
+                  >
+                    <Sliders className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={handleDeleteSelected}
+                    className="w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#f87171] hover:bg-[#f87171]/15 active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Delete Wire (Del)"
+                    aria-label="Delete Wire"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelectedWireId(null);
+                      setIsMobileInspectorOpen(false);
+                    }}
+                    className="w-9 h-9 min-w-[36px] min-h-[36px] rounded text-[#71717a] hover:text-white hover:bg-white/[0.08] active:scale-[0.94] flex items-center justify-center cursor-pointer transition-all"
+                    title="Deselect (Esc)"
+                    aria-label="Deselect"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            {/* Mobile Floating Add Button (shifts cleanly above selection toolbar if one is visible so neither overlaps or clips) */}
+            {/* Mobile Floating Add Button */}
             {!isMobilePaletteOpen && (
               <button
                 onClick={() => setIsMobilePaletteOpen(true)}
@@ -1333,7 +1426,7 @@ export default function App() {
                     : isScopeOpen
                     ? 'bottom-3'
                     : 'bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))]'
-                } right-3 z-40 w-12 h-12 rounded-xl bg-[#1c2432] hover:bg-[#253246] active:bg-[#161c28] border border-[#2e405a] text-[#38bdf8] active:scale-95 shadow-2xl flex items-center justify-center font-bold text-2xl transition-all cursor-pointer`}
+                } right-3 z-40 w-12 h-12 rounded-xl bg-[#f97316] hover:bg-[#fb923c] text-[#09090b] active:scale-95 shadow-[0_12px_32px_rgba(0,0,0,0.65)] flex items-center justify-center font-bold text-2xl transition-all cursor-pointer`}
                 title="Add Component"
                 aria-label="Add Component"
               >
@@ -1373,23 +1466,21 @@ export default function App() {
         </div>
 
         {/* Right Property Inspector Panel (Sidebar on desktop, Bottom Sheet on mobile) */}
-        {(selectedComp || selectedWire) && (
-          <PropertyInspector
-            selectedComponent={selectedComp}
-            selectedWire={selectedWire}
-            onUpdateComponentParams={handleUpdateComponentParams}
-            onRotateComponent={handleRotateComponent}
-            onDuplicateComponent={handleDuplicateComponent}
-            onDeleteSelected={handleDeleteSelected}
-            onClose={() => {
-              setIsMobileInspectorOpen(false);
-              setSelectedComponentId(null);
-              setSelectedWireId(null);
-            }}
-            isMobileOpen={isMobileInspectorOpen}
-            onOpenScope={() => handleToggleScopeForTarget(selectedComp, selectedWire)}
-          />
-        )}
+        <PropertyInspector
+          selectedComponent={selectedComp}
+          selectedWire={selectedWire}
+          onUpdateComponentParams={handleUpdateComponentParams}
+          onRotateComponent={handleRotateComponent}
+          onDuplicateComponent={handleDuplicateComponent}
+          onDeleteSelected={handleDeleteSelected}
+          onClose={() => {
+            setIsMobileInspectorOpen(false);
+            setSelectedComponentId(null);
+            setSelectedWireId(null);
+          }}
+          isMobileOpen={isMobileInspectorOpen}
+          onOpenScope={() => handleToggleScopeForTarget(selectedComp, selectedWire)}
+        />
       </div>
 
       {/* Hidden file input for importing JSON */}
@@ -1403,6 +1494,12 @@ export default function App() {
 
       {/* Quick Guide & Shortcuts Modal */}
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+
+      {/* Release Notes & Changelog Modal */}
+      <ReleaseNotesModal
+        isOpen={isReleaseNotesOpen}
+        onClose={handleCloseReleaseNotes}
+      />
 
       {/* Multi-Format Export Modal */}
       <ExportModal
@@ -1418,5 +1515,6 @@ export default function App() {
       {/* Toast Notification Stack */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
+    </MotionConfig>
   );
 }

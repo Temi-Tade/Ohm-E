@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Search, X } from 'lucide-react';
 import { ComponentType } from '../types/circuit';
 import { StandardSymbolIcon } from './StandardSchematicSymbols';
@@ -33,8 +34,8 @@ const PALETTE_ITEMS: PaletteItem[] = [
   // Sources
   { type: 'dc_source', label: 'DC Voltage Source', category: 'sources', hint: 'Constant DC potential' },
   { type: 'ac_source', label: 'AC Generator', category: 'sources', hint: 'Sine wave AC source' },
-  { type: 'square_wave', label: 'Square Wave Generator', category: 'sources', hint: 'Bipolar symmetrical square wave' },
-  { type: 'pulse_gen', label: 'Pulse Wave Gen (PWM)', category: 'sources', hint: 'Pulse train with editable duty cycle' },
+  { type: 'square_wave', label: 'Square Wave', category: 'sources', hint: 'Bipolar symmetrical square wave' },
+  { type: 'pulse_gen', label: 'Pulse Gen (PWM)', category: 'sources', hint: 'Pulse train with editable duty cycle' },
   { type: 'ground', label: 'Ground (0V Ref)', category: 'sources', hint: 'Zero-volt reference potential' },
 
   // Passives
@@ -45,24 +46,24 @@ const PALETTE_ITEMS: PaletteItem[] = [
   { type: 'transformer', label: 'Transformer', category: 'passives', hint: 'Isolated AC step-up / step-down' },
 
   // Semiconductors
-  { type: 'diode', label: 'PN Junction Diode', category: 'semiconductors', hint: 'One-way current rectifier' },
+  { type: 'diode', label: 'PN Diode', category: 'semiconductors', hint: 'One-way current rectifier' },
   { type: 'zener_diode', label: 'Zener Diode', category: 'semiconductors', hint: 'Reverse breakdown regulator' },
-  { type: 'led', label: 'Light Emitting Diode', category: 'semiconductors', hint: 'Luminescent indicator' },
-  { type: 'incandescent_bulb', label: 'Incandescent Light Bulb', category: 'semiconductors', hint: 'Thermal filament lamp' },
-  { type: 'npn', label: 'NPN BJT Transistor', category: 'semiconductors', hint: 'Bipolar current amplifier' },
-  { type: 'pnp', label: 'PNP BJT Transistor', category: 'semiconductors', hint: 'Complementary bipolar transistor' },
-  { type: 'n_mosfet', label: 'N-Channel MOSFET', category: 'semiconductors', hint: 'Voltage-controlled N-FET' },
-  { type: 'p_mosfet', label: 'P-Channel MOSFET', category: 'semiconductors', hint: 'Voltage-controlled P-FET' },
+  { type: 'led', label: 'LED', category: 'semiconductors', hint: 'Light emitting diode' },
+  { type: 'incandescent_bulb', label: 'Light Bulb', category: 'semiconductors', hint: 'Thermal filament lamp' },
+  { type: 'npn', label: 'NPN BJT', category: 'semiconductors', hint: 'Bipolar current amplifier' },
+  { type: 'pnp', label: 'PNP BJT', category: 'semiconductors', hint: 'Complementary bipolar transistor' },
+  { type: 'n_mosfet', label: 'N-MOSFET', category: 'semiconductors', hint: 'Voltage-controlled N-FET' },
+  { type: 'p_mosfet', label: 'P-MOSFET', category: 'semiconductors', hint: 'Voltage-controlled P-FET' },
 
   // Controls, ICs & Logic
-  { type: 'opamp', label: 'Operational Amplifier', category: 'controls', hint: 'High-gain differential op-amp' },
+  { type: 'opamp', label: 'Op-Amp', category: 'controls', hint: 'High-gain differential op-amp' },
   { type: 'timer_555', label: '555 Timer IC', category: 'controls', hint: 'Precision astable / monostable timer' },
-  { type: 'adc', label: '4-Bit ADC', category: 'controls', hint: 'Analog-to-digital converter (D0-D3)' },
-  { type: 'dac', label: '4-Bit DAC', category: 'controls', hint: 'Digital-to-analog converter (Vout)' },
-  { type: 'seven_segment', label: '7-Segment Display', category: 'controls', hint: 'Numeric LED display (a-g, dp)' },
+  { type: 'adc', label: 'ADC Converter', category: 'controls', hint: '4 / 8 / 10 / 12-bit analog-to-digital' },
+  { type: 'dac', label: 'DAC Converter', category: 'controls', hint: '4 / 8 / 10 / 12-bit digital-to-analog' },
+  { type: 'seven_segment', label: '7-Segment LED', category: 'controls', hint: 'Numeric LED display (a-g, dp)' },
   { type: 'gate_and', label: 'AND Gate', category: 'controls', hint: '2-input digital AND logic' },
   { type: 'gate_or', label: 'OR Gate', category: 'controls', hint: '2-input digital OR logic' },
-  { type: 'gate_not', label: 'NOT Gate (Inverter)', category: 'controls', hint: 'Single-input logic inverter' },
+  { type: 'gate_not', label: 'NOT Gate', category: 'controls', hint: 'Single-input logic inverter' },
   { type: 'gate_nand', label: 'NAND Gate', category: 'controls', hint: '2-input inverted AND logic' },
   { type: 'gate_nor', label: 'NOR Gate', category: 'controls', hint: '2-input inverted OR logic' },
   { type: 'gate_xor', label: 'XOR Gate', category: 'controls', hint: '2-input exclusive OR logic' },
@@ -80,6 +81,16 @@ const PALETTE_ITEMS: PaletteItem[] = [
   { type: 'ohmmeter', label: 'Ohmmeter', category: 'meters', hint: 'Direct resistance probe (Ω)' },
 ];
 
+const CATEGORIES = [
+  { id: 'all', label: 'All' },
+  { id: 'sources', label: 'Power' },
+  { id: 'passives', label: 'Passives' },
+  { id: 'semiconductors', label: 'Active' },
+  { id: 'controls', label: 'IC & Logic' },
+  { id: 'sensors', label: 'Sensors' },
+  { id: 'meters', label: 'Meters' },
+] as const;
+
 export const ComponentPalette: React.FC<ComponentPaletteProps> = ({
   onAddComponent,
   isOpenMobile = false,
@@ -87,109 +98,131 @@ export const ComponentPalette: React.FC<ComponentPaletteProps> = ({
 }) => {
   const [search, setSearch] = useState<string>('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [hoveredHint, setHoveredHint] = useState<string | null>(null);
 
   const filteredItems = PALETTE_ITEMS.filter((item) => {
+    const q = search.trim().toLowerCase();
     const matchesSearch =
-      item.label.toLowerCase().includes(search.toLowerCase()) ||
-      item.hint.toLowerCase().includes(search.toLowerCase()) ||
-      item.type.toLowerCase().includes(search.toLowerCase());
+      !q ||
+      item.label.toLowerCase().includes(q) ||
+      item.hint.toLowerCase().includes(q) ||
+      item.type.toLowerCase().includes(q);
     const matchesCat = activeCategory === 'all' || item.category === activeCategory;
     return matchesSearch && matchesCat;
   });
 
   const content = (
-    <div className="flex flex-col h-full bg-[#15171b] text-[#eceff4] select-none border-r border-[#252831]">
-      {/* Header */}
-      <div className="p-3 border-b border-[#252831]">
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#717684]">
-            Components Library
+    <div className="flex flex-col h-full bg-[#18181b] text-[#f4f4f5] select-none border-r border-[#27272a]">
+      {/* Header & Borderless Search */}
+      <div className="px-3 pt-3 pb-0 border-b border-[#27272a]">
+        <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-baseline gap-2">
+            <span className="font-display text-xs font-semibold tracking-tight text-[#fafafa]">
+              Components
+            </span>
+            <span className="text-[11px] font-mono text-[#71717a] tabular-nums">
+              {filteredItems.length}
+            </span>
           </div>
           {onCloseMobile && (
             <button
               onClick={onCloseMobile}
-              className="p-1 rounded-md text-[#8b909f] hover:text-white hover:bg-[#252831] md:hidden cursor-pointer"
+              className="p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-white/[0.08] md:hidden cursor-pointer transition-colors"
               title="Close Panel"
+              aria-label="Close parts catalog"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        {/* Search */}
+        {/* Recessed Borderless Search Input */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#5e6371] pointer-events-none" />
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#71717a] pointer-events-none" />
           <input
             type="text"
-            placeholder="Search parts (resistor, diode, opamp...)"
+            placeholder="Search parts..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-[#1c1e24] border border-[#2b2e37] rounded-md pl-8 pr-2.5 py-1.5 text-xs text-[#eceff4] placeholder-[#5e6371] focus:outline-none focus:border-[#4a4f5f] transition-colors"
+            className="w-full bg-[#111113] rounded-md pl-8 pr-7 py-1.5 text-xs text-[#fafafa] placeholder-[#52525b] focus:outline-none transition-colors"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute right-1.5 top-1.5 p-0.5 rounded text-[#71717a] hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        {/* Category Filters */}
-        <div className="flex gap-1 mt-2.5 overflow-x-auto pb-1 text-[11px] no-scrollbar">
-          {[
-            { id: 'all', label: 'All' },
-            { id: 'sensors', label: 'Sensors' },
-            { id: 'passives', label: 'Passives' },
-            { id: 'semiconductors', label: 'Active' },
-            { id: 'sources', label: 'Power' },
-            { id: 'controls', label: 'Logic & I/O' },
-            { id: 'meters', label: 'Meters' },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setActiveCategory(cat.id)}
-              className={`px-2 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors cursor-pointer ${
-                activeCategory === cat.id
-                  ? 'bg-[#282b34] text-white font-medium border border-[#3b3f4d]'
-                  : 'text-[#8b909f] hover:text-[#dce0e8] hover:bg-[#1f2128]'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
+        {/* Category Tabs with Smooth Sliding Underline */}
+        <div className="flex gap-1 mt-2 overflow-x-auto no-scrollbar text-[11px]">
+          {CATEGORIES.map((cat) => {
+            const isActive = activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setActiveCategory(cat.id)}
+                className={`relative px-2 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isActive
+                    ? 'text-[#fafafa] font-semibold'
+                    : 'text-[#71717a] hover:text-[#d4d4d8]'
+                }`}
+              >
+                {cat.label}
+                {isActive && (
+                  <motion.div
+                    layoutId="palette-cat-indicator"
+                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                    className="absolute left-1 right-1 bottom-0 h-[2px] bg-[#f97316]"
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Component List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1">
-        {filteredItems.map((item) => (
-          <button
-            key={item.type}
-            onClick={() => {
-              onAddComponent(item.type);
-              if (isOpenMobile && onCloseMobile) {
-                onCloseMobile();
-              }
-            }}
-            className="w-full text-left p-2 rounded-md bg-[#1a1c22] hover:bg-[#22252e] active:bg-[#16181e] border border-[#262832] hover:border-[#383c4a] transition-all flex items-center justify-between group cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              {/* Standard Schematic Symbol Icon */}
-              <div className="w-8 h-8 rounded-md bg-[#121317] border border-[#242630] flex items-center justify-center shrink-0 text-[#9ca1af] group-hover:text-white transition-colors">
-                <StandardSymbolIcon type={item.type} className="w-5 h-5" />
+      {/* Borderless 2-Column CAD Symbol Grid */}
+      <div className="flex-1 overflow-y-auto p-2">
+        <div className="grid grid-cols-2 gap-1">
+          {filteredItems.map((item) => (
+            <button
+              key={item.type}
+              onClick={() => {
+                onAddComponent(item.type);
+                if (isOpenMobile && onCloseMobile) {
+                  onCloseMobile();
+                }
+              }}
+              onMouseEnter={() => setHoveredHint(item.hint)}
+              onMouseLeave={() => setHoveredHint(null)}
+              title={item.hint}
+              className="text-center px-2 py-2.5 rounded-md bg-transparent hover:bg-[#222227] active:bg-[#2a2a31] active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-2 min-h-[76px] group cursor-pointer"
+            >
+              <div className="w-7 h-7 flex items-center justify-center text-[#d4d4d8] group-hover:text-white transition-colors">
+                <StandardSymbolIcon type={item.type} className="w-6 h-6" />
               </div>
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-[#dce0e8] group-hover:text-white transition-colors truncate">
-                  {item.label}
-                </div>
-                <div className="text-[10px] text-[#717684] truncate">{item.hint}</div>
-              </div>
-            </div>
-            <span className="text-[11px] font-mono text-[#5e6371] group-hover:text-[#a0a5b4] shrink-0 ml-2">
-              +
-            </span>
-          </button>
-        ))}
+              <span className="text-[11px] font-medium text-[#a1a1aa] group-hover:text-[#fafafa] transition-colors leading-tight line-clamp-2 w-full">
+                {item.label}
+              </span>
+            </button>
+          ))}
+        </div>
 
         {filteredItems.length === 0 && (
-          <div className="text-center py-8 text-xs text-[#717684]">
+          <div className="text-center py-12 px-4 text-xs text-[#71717a]">
             No components match &quot;{search}&quot;
           </div>
         )}
+      </div>
+
+      {/* Quiet Spec Readout Footer */}
+      <div className="hidden md:flex h-7 px-3 border-t border-[#27272a] items-center text-[11px] text-[#71717a] truncate shrink-0">
+        {hoveredHint || 'Click symbol to place on canvas'}
       </div>
     </div>
   );
@@ -197,22 +230,37 @@ export const ComponentPalette: React.FC<ComponentPaletteProps> = ({
   return (
     <>
       {/* Desktop Permanent Sidebar */}
-      <aside className="hidden md:flex w-64 bg-[#15171b] flex-col select-none shrink-0">
+      <aside className="hidden md:flex w-64 bg-[#18181b] flex-col select-none shrink-0">
         {content}
       </aside>
 
-      {/* Mobile Slide-Over Drawer with Backdrop */}
-      {isOpenMobile && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs animate-in fade-in"
-            onClick={onCloseMobile}
-          />
-          <div className="relative w-80 max-w-[85vw] h-full bg-[#15171b] shadow-2xl z-10 animate-in slide-in-from-left duration-200">
-            {content}
-          </div>
-        </div>
-      )}
+      {/* Mobile Slide-Over Drawer */}
+      <AnimatePresence>
+        {isOpenMobile && (
+          <motion.div
+            key="mobile-palette-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 md:hidden flex"
+          >
+            <div
+              className="fixed inset-0 bg-black/75"
+              onClick={onCloseMobile}
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+              className="relative w-80 max-w-[85vw] h-full bg-[#18181b] shadow-2xl z-10"
+            >
+              {content}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };
