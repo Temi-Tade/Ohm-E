@@ -31,6 +31,7 @@ Ohm-E is a browser-based interactive electronics circuit simulator powered by a 
 - **Live Visualization & Audio**: Color-coded node voltages, toggleable charge flow particles (**Conventional**, **Electron**, or **Off**), glowing/dimming LEDs and filament bulbs, spinning DC/AC motors with live RPM, and synthesized Web Audio buzzer tones.
 - **Fault & Short-Circuit Detection**: Real-time toast alerts detect direct terminal shorts (even while paused), low-resistance source dead shorts, burned-out LEDs/bulbs, and ohmmeters probing powered circuits.
 - **Automatic Persistence**: Workspaces, simulation settings, and oscilloscope configuration automatically save to `localStorage` so you can pick up right where you left off.
+- **Installable PWA & Offline Mode**: Install Ohm-E directly to desktop or mobile home screens (`Install` in the desktop toolbar or mobile `...` menu, or Safari **Add to Home Screen** on iOS) with offline caching and connectivity status indicator.
 
 ---
 

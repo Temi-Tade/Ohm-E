@@ -27,6 +27,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { CircuitPreset } from '../engine/presetCircuits';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface ToolbarProps {
   isRunning: boolean;
@@ -55,6 +56,7 @@ interface ToolbarProps {
   hasUnseenReleaseNotes?: boolean;
   isScopeOpen?: boolean;
   onToggleScope?: () => void;
+  onAppInstalled?: () => void;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -84,6 +86,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   hasUnseenReleaseNotes = false,
   isScopeOpen = false,
   onToggleScope,
+  onAppInstalled,
 }) => {
   const [isPresetsOpen, setIsPresetsOpen] = useState<boolean>(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState<boolean>(false);
@@ -123,17 +126,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     <header className="h-11 bg-[#18181b] border-b border-[#27272a] px-3 sm:px-4 flex items-center justify-between gap-3 select-none z-30 shrink-0">
       {/* Brand Wordmark */}
       <div className="flex items-center gap-2 shrink-0">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          className="w-4 h-4 text-[#f97316]"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M4 20h4.5a3.5 3.5 0 0 0 3-1.8 7 7 0 1 1 5 0 3.5 3.5 0 0 0 3 1.8H20" />
-        </svg>
+        <img
+          src="/icons/ohm-e-logo.png"
+          alt="Ohm-E"
+          width={28}
+          height={28}
+          className="w-7 h-7 rounded-md object-contain shrink-0 select-none"
+          draggable={false}
+        />
         <span className="font-display font-bold text-[15px] tracking-tight text-[#fafafa] hidden sm:inline whitespace-nowrap">
           Ohm-E
         </span>
@@ -388,6 +388,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             <HelpCircle className="w-3.5 h-3.5 text-[#a1a1aa]" />
             <span className="hidden sm:inline">Help</span>
           </button>
+
+          <PWAInstallButton variant="toolbar" onInstalled={onAppInstalled} />
         </div>
 
         {/* Mobile/Tablet More Actions Menu */}
@@ -523,6 +525,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Clear Canvas</span>
                   </button>
+
+                  <PWAInstallButton
+                    variant="menu"
+                    onInstalled={onAppInstalled}
+                    onActionClick={() => setIsMoreMenuOpen(false)}
+                  />
                 </div>
               </motion.div>
             )}

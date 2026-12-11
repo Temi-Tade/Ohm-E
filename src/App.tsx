@@ -25,6 +25,7 @@ import { HelpModal } from './components/HelpModal';
 import { ExportModal } from './components/ExportModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { ToastContainer, ToastMessage, ToastVariant } from './components/ToastContainer';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { evaluateTopologyFaults, evaluateRuntimeFaults } from './engine/faultDetection';
 import {
   CURRENT_APP_VERSION,
@@ -1211,6 +1212,9 @@ export default function App() {
         hasUnseenReleaseNotes={hasUnseenReleaseNotes}
         isScopeOpen={isScopeOpen}
         onToggleScope={() => setIsScopeOpen(!isScopeOpen)}
+        onAppInstalled={() =>
+          addToast('success', 'Ohm-E installed', 'Available offline from your home screen or dock.')
+        }
       />
 
       {/* Main Workspace: Palette on Left, Canvas in Center, Inspector on Right */}
@@ -1511,6 +1515,9 @@ export default function App() {
         voltsPerDiv={voltsPerDiv}
         onNotify={addToast}
       />
+
+      {/* Offline Status Banner */}
+      <OfflineIndicator />
 
       {/* Toast Notification Stack */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

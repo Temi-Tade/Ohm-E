@@ -52,13 +52,23 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           >
             {/* Header */}
             <div className="px-5 py-4 border-b border-[#27272a] flex items-center justify-between">
-              <div>
-                <h2 className="font-display font-semibold text-sm text-[#fafafa]">
-                  Ohm-E Quick Guide &amp; Shortcuts
-                </h2>
-                <p className="text-[11px] text-[#71717a] mt-0.5">
-                  Interactive Electronics Bench Reference
-                </p>
+              <div className="flex items-center gap-3">
+                <img
+                  src="/icons/ohm-e-logo.png"
+                  alt="Ohm-E"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 rounded-md object-contain shrink-0"
+                  draggable={false}
+                />
+                <div>
+                  <h2 className="font-display font-semibold text-sm text-[#fafafa]">
+                    Ohm-E Quick Guide &amp; Shortcuts
+                  </h2>
+                  <p className="text-[11px] text-[#71717a] mt-0.5">
+                    Interactive Electronics Bench Reference
+                  </p>
+                </div>
               </div>
               <button
                 onClick={onClose}
